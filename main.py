@@ -10,7 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, PlainTextResponse
 from pydantic import BaseModel
 
@@ -28,6 +28,25 @@ app = FastAPI(
     description="Passive Web & Static Security Diagnostics with Automated README.md Reporting",
     version="1.0.0",
 )
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    """Attach standard HTTP Security Headers to every response."""
+    response = await call_next(request)
+    response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline'; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src 'self' https://fonts.gstatic.com; "
+        "img-src 'self' data:; "
+        "connect-src 'self'"
+    )
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return response
 
 
 class WebScanRequest(BaseModel):
@@ -55,7 +74,7 @@ async def health_check() -> dict[str, str]:
 
 
 @app.post("/api/scan-web")
-async def api_scan_web(payload: WebScanRequest) -> dict:
+def api_scan_web(payload: WebScanRequest) -> dict:
     """Run passive DNS, SSL/TLS, HTTP Headers, and Port 80/443 diagnostics."""
     try:
         result = scan_website(payload.target)
