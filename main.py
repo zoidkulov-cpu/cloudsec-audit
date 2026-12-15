@@ -20,8 +20,11 @@ from scanner import scan_static_file, scan_website
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATE_PATH = BASE_DIR / "templates" / "index.html"
 
-ALLOWED_EXTENSIONS = {".xml", ".json", ".txt", ".env", ".yaml", ".yml", ".conf", ".ini", ".properties"}
-MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024  # 2 MB
+ALLOWED_EXTENSIONS = {
+    ".xml", ".json", ".txt", ".env", ".yaml", ".yml",
+    ".conf", ".ini", ".properties", ".log", ".cfg", ".plist", ".gradle",
+}
+MAX_FILE_SIZE_BYTES = 20 * 1024 * 1024  # 20 MB
 
 app = FastAPI(
     title="CloudSec Audit",
@@ -104,7 +107,7 @@ async def api_scan_file(
 
     raw_bytes = await file.read()
     if len(raw_bytes) > MAX_FILE_SIZE_BYTES:
-        raise HTTPException(status_code=400, detail="Fayl hajmi 2 MB dan oshmasligi kerak.")
+        raise HTTPException(status_code=400, detail="Fayl hajmi 20 MB dan oshmasligi kerak.")
     if not raw_bytes:
         raise HTTPException(status_code=400, detail="Yuklangan fayl bo'sh.")
 

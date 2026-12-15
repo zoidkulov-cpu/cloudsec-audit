@@ -34,6 +34,16 @@ SECURITY_HEADERS = [
     "Referrer-Policy",
 ]
 
+PAAS_SHARED_SUFFIXES = (
+    ".onrender.com",
+    ".vercel.app",
+    ".netlify.app",
+    ".herokuapp.com",
+    ".github.io",
+    ".pages.dev",
+    ".fly.dev",
+)
+
 DANGEROUS_ANDROID_PERMISSIONS: dict[str, dict[str, str]] = {
     "android.permission.READ_SMS": {
         "severity": "high",
@@ -287,17 +297,25 @@ def check_dns(domain: str) -> dict[str, Any]:
     except dns.exception.DNSException:
         pass
 
-    # DMARC record (_dmarc.<domain>)
-    try:
-        answers = resolver.resolve(f"_dmarc.{domain}", "TXT")
-        for rdata in answers:
-            txt = b"".join(rdata.strings).decode("utf-8", errors="ignore")
-            if txt.lower().startswith("v=dmarc1"):
-                result["dmarc_present"] = True
-                result["dmarc_record"] = txt
+    # DMARC record (_dmarc.<domain>, with RFC 7489 parent-domain fallback for subdomains)
+    dmarc_targets = [domain]
+    parts = domain.split(".")
+    if len(parts) > 2:
+        dmarc_targets.append(".".join(parts[-2:]))
+
+    for d_target in dmarc_targets:
+        try:
+            answers = resolver.resolve(f"_dmarc.{d_target}", "TXT")
+            for rdata in answers:
+                txt = b"".join(rdata.strings).decode("utf-8", errors="ignore")
+                if txt.lower().startswith("v=dmarc1"):
+                    result["dmarc_present"] = True
+                    result["dmarc_record"] = txt if d_target == domain else f"{txt} (asosiy domen: {d_target})"
+                    break
+            if result["dmarc_present"]:
                 break
-    except dns.exception.DNSException:
-        pass
+        except dns.exception.DNSException:
+            pass
 
     return result
 
@@ -494,19 +512,27 @@ def scan_website(raw_target: str) -> dict[str, Any]:
         })
 
     # --- 3. DNS (SPF & DMARC) Findings ---
+    is_paas_no_mail = domain.endswith(PAAS_SHARED_SUFFIXES) and not dns_res["mx_records"]
+
     if not dns_res["spf_present"]:
-        findings.append({
-            "id": "dns_missing_spf",
-            "category": "DNS / Email",
-            "severity": "medium",
-            "title_uz": "DNS TXT (SPF) yozuvi topilmadi",
-            "title_en": "Missing DNS SPF record",
-            "why_uz": "SPF yozuvi bo'lmasa, tajovuzkorlar sizning domeningiz nomidan soxta (phishing/spoofing) elektron pochta xabarlarini yuborishi osonlashadi.",
-            "why_en": "Without SPF, attackers can more easily spoof emails claiming to come from your domain.",
-            "fix_uz": "DNS panelida (Route 53, Cloudflare va b.) domeningiz uchun TXT turidagi SPF yozuvini qo'shing.",
-            "fix_en": "Add a TXT SPF record in your DNS provider (e.g., AWS Route 53 or Cloudflare).",
-            "fix_code": f"# DNS TXT yozuvi (masalan, agar email yubormasangiz):\nHost: {domain}\nType: TXT\nValue: \"v=spf1 -all\"\n\n# Agar Google Workspace ishlatsangiz:\nValue: \"v=spf1 include:_spf.google.com ~all\"",
-        })
+        if is_paas_no_mail:
+            passed.append({
+                "uz": "Umumiy PaaS hosting subdomeni (MX pochta yozuvi yo'q) — shaxsiy domen ulanganda SPF qo'shish tavsiya etiladi.",
+                "en": "Shared PaaS subdomain without MX mail records — SPF is only needed when attaching a custom domain.",
+            })
+        else:
+            findings.append({
+                "id": "dns_missing_spf",
+                "category": "DNS / Email",
+                "severity": "medium",
+                "title_uz": "DNS TXT (SPF) yozuvi topilmadi",
+                "title_en": "Missing DNS SPF record",
+                "why_uz": "SPF yozuvi bo'lmasa, tajovuzkorlar sizning domeningiz nomidan soxta (phishing/spoofing) elektron pochta xabarlarini yuborishi osonlashadi.",
+                "why_en": "Without SPF, attackers can more easily spoof emails claiming to come from your domain.",
+                "fix_uz": "DNS panelida (Route 53, Cloudflare va b.) domeningiz uchun TXT turidagi SPF yozuvini qo'shing.",
+                "fix_en": "Add a TXT SPF record in your DNS provider (e.g., AWS Route 53 or Cloudflare).",
+                "fix_code": f"# DNS TXT yozuvi (masalan, agar email yubormasangiz):\nHost: {domain}\nType: TXT\nValue: \"v=spf1 -all\"\n\n# Agar Google Workspace ishlatsangiz:\nValue: \"v=spf1 include:_spf.google.com ~all\"",
+            })
     else:
         passed.append({
             "uz": f"DNS SPF yozuvi mavjud: `{dns_res['spf_record']}`",
@@ -514,18 +540,24 @@ def scan_website(raw_target: str) -> dict[str, Any]:
         })
 
     if not dns_res["dmarc_present"]:
-        findings.append({
-            "id": "dns_missing_dmarc",
-            "category": "DNS / Email",
-            "severity": "medium",
-            "title_uz": "DNS DMARC yozuvi topilmadi",
-            "title_en": "Missing DNS DMARC record",
-            "why_uz": "DMARC yozuvi bo'lmasa, pochta serverlari sizning domeningiz nomidan kelgan soxta xatlarni qanday bloklashni (quarantine/reject) bilmaydi.",
-            "why_en": "Without DMARC, receiving mail servers lack policy instructions for handling spoofed emails.",
-            "fix_uz": "`_dmarc." + domain + "` subdomeni uchun TXT turidagi DMARC yozuvini qo'shing.",
-            "fix_en": f"Add a TXT DMARC record at `_dmarc.{domain}`.",
-            "fix_code": f"# DNS TXT yozuvi:\nHost: _dmarc.{domain}\nType: TXT\nValue: \"v=DMARC1; p=quarantine; rua=mailto:dmarc@{domain}; pct=100\"",
-        })
+        if is_paas_no_mail:
+            passed.append({
+                "uz": "Umumiy PaaS hosting subdomeni (MX pochta yozuvi yo'q) — shaxsiy domen ulanganda DMARC qo'shish tavsiya etiladi.",
+                "en": "Shared PaaS subdomain without MX mail records — DMARC is only needed when attaching a custom domain.",
+            })
+        else:
+            findings.append({
+                "id": "dns_missing_dmarc",
+                "category": "DNS / Email",
+                "severity": "medium",
+                "title_uz": "DNS DMARC yozuvi topilmadi",
+                "title_en": "Missing DNS DMARC record",
+                "why_uz": "DMARC yozuvi bo'lmasa, pochta serverlari sizning domeningiz nomidan kelgan soxta xatlarni qanday bloklashni (quarantine/reject) bilmaydi.",
+                "why_en": "Without DMARC, receiving mail servers lack policy instructions for handling spoofed emails.",
+                "fix_uz": "`_dmarc." + domain + "` subdomeni uchun TXT turidagi DMARC yozuvini qo'shing.",
+                "fix_en": f"Add a TXT DMARC record at `_dmarc.{domain}`.",
+                "fix_code": f"# DNS TXT yozuvi:\nHost: _dmarc.{domain}\nType: TXT\nValue: \"v=DMARC1; p=quarantine; rua=mailto:dmarc@{domain}; pct=100\"",
+            })
     else:
         passed.append({
             "uz": f"DNS DMARC yozuvi mavjud: `{dns_res['dmarc_record']}`",
