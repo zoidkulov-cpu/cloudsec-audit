@@ -5,8 +5,6 @@ AWS Academy Cloud Foundations Capstone Project.
 Safe, passive security & network diagnostics + automated README.md report generator.
 """
 
-from __future__ import annotations
-
 import logging
 import os
 from pathlib import Path
