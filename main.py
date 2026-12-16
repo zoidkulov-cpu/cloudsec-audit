@@ -7,54 +7,118 @@ Safe, passive security & network diagnostics + automated README.md report genera
 
 from __future__ import annotations
 
+import logging
+import os
 from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import HTMLResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from slowapi import Limiter
+from slowapi.errors import RateLimitExceeded
 
 from report_generator import generate_readme_report
-from scanner import scan_static_file, scan_website
+from scanner import normalize_domain, scan_static_file, scan_website
+from verification import (
+    DNS_PREFIX,
+    VERIFICATION_TTL_SECONDS,
+    WELL_KNOWN_PATH,
+    check_domain_ownership,
+    create_verification_proof,
+    generate_domain_token,
+    verify_verification_proof,
+)
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+logger = logging.getLogger("cloudsec_audit")
 
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATE_PATH = BASE_DIR / "templates" / "index.html"
+STATIC_DIR = BASE_DIR / "static"
 
 ALLOWED_EXTENSIONS = {
     ".xml", ".json", ".txt", ".env", ".yaml", ".yml",
     ".conf", ".ini", ".properties", ".log", ".cfg", ".plist", ".gradle",
 }
 MAX_FILE_SIZE_BYTES = 20 * 1024 * 1024  # 20 MB
+MAX_README_DOWNLOAD_BYTES = 1 * 1024 * 1024  # 1 MB
+
+
+def get_client_ip(request: Request) -> str:
+    """Extract real client IP behind Render/reverse proxy via X-Forwarded-For."""
+    forwarded_for = request.headers.get("X-Forwarded-For")
+    if forwarded_for:
+        first_ip = forwarded_for.split(",")[0].strip()
+        if first_ip:
+            return first_ip
+    if request.client and request.client.host:
+        return request.client.host
+    return "127.0.0.1"
+
+
+limiter = Limiter(key_func=get_client_ip)
 
 app = FastAPI(
     title="CloudSec Audit",
     description="Passive Web & Static Security Diagnostics with Automated README.md Reporting",
-    version="1.0.0",
+    version="1.1.0",
 )
+app.state.limiter = limiter
+
+if STATIC_DIR.exists():
+    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+
+@app.exception_handler(RateLimitExceeded)
+async def rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
+    """Return a clear bilingual 429 response when rate limit is exceeded."""
+    logger.warning("Rate limit exceeded for IP %s on %s", get_client_ip(request), request.url.path)
+    return JSONResponse(
+        status_code=429,
+        content={
+            "detail": (
+                "Juda ko'p so'rov yuborildi (daqiqasiga maks. 5 ta). Iltimos, biroz kuting. / "
+                "Rate limit exceeded (max 5 requests per minute). Please try again shortly."
+            )
+        },
+    )
 
 
 @app.middleware("http")
 async def add_security_headers(request: Request, call_next):
-    """Attach standard HTTP Security Headers to every response."""
+    """Attach strict HTTP Security Headers (no unsafe-inline) to every response."""
     response = await call_next(request)
     response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; "
-        "script-src 'self' 'unsafe-inline'; "
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "script-src 'self'; "
+        "style-src 'self' https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com; "
         "img-src 'self' data:; "
-        "connect-src 'self'"
+        "connect-src 'self'; "
+        "frame-ancestors 'none'"
     )
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
     return response
 
 
 class WebScanRequest(BaseModel):
     target: str
     lang: Literal["uz", "en"] = "uz"
+    mode: Literal["passive", "active"] = "passive"
+    verification: str | None = None
+
+
+class VerifyDomainRequest(BaseModel):
+    target: str
 
 
 class DownloadReportRequest(BaseModel):
@@ -66,7 +130,8 @@ class DownloadReportRequest(BaseModel):
 async def serve_index() -> HTMLResponse:
     """Serve the single-page dark cybersecurity dashboard."""
     if not TEMPLATE_PATH.exists():
-        raise HTTPException(status_code=500, detail="templates/index.html topilmadi.")
+        logger.error("Template file missing: %s", TEMPLATE_PATH)
+        raise HTTPException(status_code=500, detail="Ichki server xatoligi yuz berdi.")
     return HTMLResponse(content=TEMPLATE_PATH.read_text(encoding="utf-8"))
 
 
@@ -76,22 +141,109 @@ async def health_check() -> dict[str, str]:
     return {"status": "ok", "service": "CloudSec Audit"}
 
 
-@app.post("/api/scan-web")
-def api_scan_web(payload: WebScanRequest) -> dict:
-    """Run passive DNS, SSL/TLS, HTTP Headers, and Port 80/443 diagnostics."""
+@app.post("/api/verify/start")
+def api_verify_start(payload: VerifyDomainRequest) -> dict:
+    """Generate a stateless HMAC-SHA256 verification token and instructions for a domain."""
     try:
-        result = scan_website(payload.target)
+        domain = normalize_domain(payload.target)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    token = generate_domain_token(domain)
+    dns_value = f"{DNS_PREFIX}{token}"
+    file_url = f"https://{domain}{WELL_KNOWN_PATH}"
+
+    return {
+        "domain": domain,
+        "token": token,
+        "dns_record": {
+            "host": domain,
+            "type": "TXT",
+            "value": dns_value,
+        },
+        "file_check": {
+            "url": file_url,
+            "content": token,
+        },
+        "instructions_uz": (
+            f"1-usul (DNS TXT): `{domain}` uchun `{dns_value}` qiymatli TXT yozuv qo'shing.\n"
+            f"2-usul (Fayl): `{file_url}` manzilida ichida faqat `{token}` yozilgan fayl joylashtiring."
+        ),
+        "instructions_en": (
+            f"Method 1 (DNS TXT): Add a TXT record on `{domain}` with value `{dns_value}`.\n"
+            f"Method 2 (File): Host a file at `{file_url}` containing only `{token}`."
+        ),
+    }
+
+
+@app.post("/api/verify/check")
+def api_verify_check(payload: VerifyDomainRequest) -> dict:
+    """Verify domain ownership via DNS TXT or /.well-known/cloudsec-verify.txt and issue a 24h signed token."""
+    try:
+        domain = normalize_domain(payload.target)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    expected_token = generate_domain_token(domain)
+    check_res = check_domain_ownership(domain, expected_token)
+
+    if check_res["verified"]:
+        proof = create_verification_proof(domain)
+        return {
+            "verified": True,
+            "domain": domain,
+            "method": check_res["method"],
+            "verification": proof,
+            "expires_in_seconds": VERIFICATION_TTL_SECONDS,
+        }
+
+    return {
+        "verified": False,
+        "domain": domain,
+        "method": None,
+        "detail_uz": "Domen egaligi tasdiqlanmadi. DNS TXT yozuvi yoki /.well-known/cloudsec-verify.txt faylini tekshiring.",
+        "detail_en": "Domain ownership could not be verified. Check your DNS TXT record or /.well-known/cloudsec-verify.txt file.",
+    }
+
+
+@app.post("/api/scan-web")
+@limiter.limit("5/minute")
+def api_scan_web(request: Request, payload: WebScanRequest) -> dict:
+    """Run passive (or verified active) DNS, SSL/TLS, HTTP Headers, and Port 80/443 diagnostics."""
+    try:
+        domain = normalize_domain(payload.target)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    if payload.mode == "active":
+        if not verify_verification_proof(payload.verification, domain):
+            raise HTTPException(
+                status_code=403,
+                detail=(
+                    "Aktiv skanerlash uchun domen egaligini tasdiqlash shart (yaroqli verification token topilmadi). / "
+                    "Active scanning requires valid domain ownership verification."
+                ),
+            )
+
+    try:
+        result = scan_website(domain, mode=payload.mode)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Tekshiruv vaqtida xatolik: {exc}") from exc
+        logger.exception("Unexpected error during web scan for target=%s", payload.target)
+        raise HTTPException(
+            status_code=500,
+            detail="Tekshiruv vaqtida ichki server xatoligi yuz berdi. Iltimos, keyinroq qayta urinib ko'ring.",
+        ) from exc
 
     readme_md = generate_readme_report(result, lang=payload.lang)
     return {"result": result, "readme_md": readme_md}
 
 
 @app.post("/api/scan-file")
+@limiter.limit("5/minute")
 async def api_scan_file(
+    request: Request,
     file: UploadFile = File(...),
     lang: Literal["uz", "en"] = Form("uz"),
 ) -> dict:
@@ -111,15 +263,29 @@ async def api_scan_file(
     if not raw_bytes:
         raise HTTPException(status_code=400, detail="Yuklangan fayl bo'sh.")
 
-    content = raw_bytes.decode("utf-8", errors="ignore")
-    result = scan_static_file(filename=filename, content=content)
-    readme_md = generate_readme_report(result, lang=lang)
+    try:
+        content = raw_bytes.decode("utf-8", errors="ignore")
+        result = scan_static_file(filename=filename, content=content)
+        readme_md = generate_readme_report(result, lang=lang)
+    except Exception as exc:
+        logger.exception("Unexpected error during file scan for filename=%s", filename)
+        raise HTTPException(
+            status_code=500,
+            detail="Faylni tahlil qilishda ichki server xatoligi yuz berdi. Iltimos, keyinroq qayta urinib ko'ring.",
+        ) from exc
+
     return {"result": result, "readme_md": readme_md}
 
 
 @app.post("/api/download-readme")
 async def api_download_readme(payload: DownloadReportRequest) -> PlainTextResponse:
-    """Return generated Markdown content as a downloadable README.md file."""
+    """Return generated Markdown content as a downloadable README.md file (max 1 MB)."""
+    if len(payload.readme_md.encode("utf-8", errors="ignore")) > MAX_README_DOWNLOAD_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail="README.md hisobot hajmi 1 MB dan oshmasligi kerak.",
+        )
+
     safe_name = Path(payload.filename).name or "README.md"
     if not safe_name.endswith(".md"):
         safe_name = "README.md"
@@ -131,8 +297,7 @@ async def api_download_readme(payload: DownloadReportRequest) -> PlainTextRespon
 
 
 if __name__ == "__main__":
-    import os
     import uvicorn
 
     port = int(os.environ.get("PORT", 8000))
-    uvicorn.run("main:app", host="0.0.0.0", port=port, reload=True)
+    uvicorn.run("main:app", host="0.0.0.0", port=port)

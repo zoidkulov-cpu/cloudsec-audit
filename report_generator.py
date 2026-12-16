@@ -1,12 +1,19 @@
 """
-CloudSec Audit — Automated README.md Security Report Generator.
+CloudSec Audit — Automated README.md Security Report Generator (Stage 4).
 
-Generates clear, actionable security audit reports in Uzbek (default) or English,
-including severity ratings, risk explanations, and copy-paste remediation examples.
+Generates structured, actionable security audit reports in Uzbek (default) or English:
+- Header with target, timestamp, and scan mode (passive/active)
+- Executive Summary (3-4 sentences with score & grade)
+- "Fix First" (High-severity priority checklist)
+- Technical Diagnostics summary
+- Findings grouped by OWASP Top 10 category with masked Evidence snippets & remediation code
+- Passed Controls
+- Ethics & Limitations disclaimer
 """
 
 from __future__ import annotations
 
+from collections import defaultdict
 from typing import Any
 
 SEVERITY_LABELS = {
@@ -27,6 +34,18 @@ SEVERITY_LABELS = {
 SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2, "info": 3}
 
 
+def _format_evidence(evidence: Any, lang: str) -> str:
+    if not evidence:
+        return ""
+    if isinstance(evidence, dict):
+        req = str(evidence.get("request") or "").strip()
+        resp = str(evidence.get("response") or "").strip()[:200]
+        if lang == "uz":
+            return f"`{req}` → `{resp}`" if req else f"`{resp}`"
+        return f"`{req}` → `{resp}`" if req else f"`{resp}`"
+    return f"`{str(evidence)[:200]}`"
+
+
 def generate_readme_report(result: dict[str, Any], lang: str = "uz") -> str:
     """Build a complete Markdown README.md report from a scan result dictionary."""
     lang = "en" if lang == "en" else "uz"
@@ -35,61 +54,121 @@ def generate_readme_report(result: dict[str, Any], lang: str = "uz") -> str:
     target = result.get("target", "Noma'lum")
     timestamp = result.get("timestamp", "")
     scan_type = result.get("scan_type", "website")
+    mode = result.get("mode", "passive")
     summary = result.get("summary", {})
     score = summary.get("score", 0)
     grade = summary.get("grade", "N/A")
     counts = summary.get("counts", {})
+    high_cnt = counts.get("high", 0)
+    med_cnt = counts.get("medium", 0)
+    low_cnt = counts.get("low", 0)
+    info_cnt = counts.get("info", 0)
+
     findings = sorted(
         result.get("findings", []),
         key=lambda x: SEVERITY_ORDER.get(x.get("severity", "low"), 99),
     )
+    high_findings = [f for f in findings if f.get("severity") == "high"]
     passed = result.get("passed", [])
     details = result.get("details", {})
+
+    mode_label = (
+        ("Aktiv (egalik tasdiqlangan)" if mode == "active" else "Passiv")
+        if lang == "uz"
+        else ("Active (Ownership Verified)" if mode == "active" else "Passive")
+    )
 
     lines: list[str] = []
 
     if lang == "uz":
         lines.extend([
-            f"# 🛡️ CloudSec Audit — Xavfsizlik Diagnostikasi Hisoboti",
+            "# 🛡️ CloudSec Audit — Xavfsizlik Diagnostikasi Hisoboti",
             "",
             f"> **Tekshirilgan obyekt:** `{target}`  ",
             f"> **Tekshiruv turi:** {'Veb-sayt / Tarmoq diagnostikasi' if scan_type == 'website' else 'Statik fayl / Mobil manifest tahlili'}  ",
+            f"> **Rejim:** **{mode_label}**  ",
             f"> **Sana va vaqt:** {timestamp}  ",
-            f"> **Umumiy xavfsizlik bali:** **{score} / 100** (Daraja: **{grade}**)",
+            f"> **Umumiy xavfsizlik bali:** **{score} / 100** (Baho: **{grade}**)",
             "",
             "---",
             "",
-            "## 📊 1. Qisqacha xulosa",
+            "## 📋 1. Executive Summary (Qisqacha Xulosa)",
             "",
-            "| Xavf darajasi | Topilgan kamchiliklar soni |",
+            (
+                f"`{target}` obyekti **{mode_label}** rejimida tekshirildi va umumiy xavfsizlik bali **{score} / 100 (Baho: {grade})** deb baholandi. "
+                f"Tekshiruv davomida jami **{high_cnt} ta yuqori**, **{med_cnt} ta o'rta**, **{low_cnt} ta past** darajali kamchilik hamda **{info_cnt} ta qo'shimcha ma'lumot** aniqlandi. "
+                f"Shuningdek, **{len(passed)} ta xavfsizlik nazorati** muvaffaqiyatli tasdiqlandi. "
+                + (
+                    "Eng avvalo quyidagi yuqori xavfli (High) kamchiliklarni zudlik bilan bartaraf etish tavsiya etiladi."
+                    if high_cnt > 0
+                    else "Jiddiy yuqori xavfli (High) kamchiliklar aniqlanmadi; o'rta va past darajali tavsiyalarni bosqichma-bosqich joriy etish yetarli."
+                )
+            ),
+            "",
+            "| Xavf darajasi | Topilganlar soni |",
             "| :--- | :---: |",
-            f"| 🔴 Yuqori (High) | **{counts.get('high', 0)}** |",
-            f"| 🟠 O'rta (Medium) | **{counts.get('medium', 0)}** |",
-            f"| 🟡 Past (Low) | **{counts.get('low', 0)}** |",
+            f"| 🔴 Yuqori (High) | **{high_cnt}** |",
+            f"| 🟠 O'rta (Medium) | **{med_cnt}** |",
+            f"| 🟡 Past (Low) | **{low_cnt}** |",
+            f"| 🔵 Ma'lumot (Info) | **{info_cnt}** |",
             f"| ✅ Muvaffaqiyatli tekshiruvlar | **{len(passed)}** |",
             "",
         ])
     else:
         lines.extend([
-            f"# 🛡️ CloudSec Audit — Security Diagnostic Report",
+            "# 🛡️ CloudSec Audit — Security Diagnostic Report",
             "",
             f"> **Target:** `{target}`  ",
-            f"> **Scan Type:** {'Website / Network Passive Audit' if scan_type == 'website' else 'Static File / Mobile Manifest Analysis'}  ",
+            f"> **Scan Type:** {'Website / Network Diagnostics' if scan_type == 'website' else 'Static File / Mobile Manifest Analysis'}  ",
+            f"> **Mode:** **{mode_label}**  ",
             f"> **Timestamp:** {timestamp}  ",
             f"> **Overall Security Score:** **{score} / 100** (Grade: **{grade}**)",
             "",
             "---",
             "",
-            "## 📊 1. Executive Summary",
+            "## 📋 1. Executive Summary",
+            "",
+            (
+                f"Target `{target}` was audited in **{mode_label}** mode and achieved an overall security score of **{score} / 100 (Grade: {grade})**. "
+                f"The scan identified **{high_cnt} high**, **{med_cnt} medium**, and **{low_cnt} low** severity issues, plus **{info_cnt} informational** notes. "
+                f"In addition, **{len(passed)} security controls** passed verification. "
+                + (
+                    "Prioritize resolving all High-severity findings listed below immediately."
+                    if high_cnt > 0
+                    else "No High-severity vulnerabilities were detected; address remaining Medium and Low hardening items iteratively."
+                )
+            ),
             "",
             "| Severity Level | Findings Count |",
             "| :--- | :---: |",
-            f"| 🔴 High | **{counts.get('high', 0)}** |",
-            f"| 🟠 Medium | **{counts.get('medium', 0)}** |",
-            f"| 🟡 Low | **{counts.get('low', 0)}** |",
-            f"| ✅ Passed Checks | **{len(passed)}** |",
+            f"| 🔴 High | **{high_cnt}** |",
+            f"| 🟠 Medium | **{med_cnt}** |",
+            f"| 🟡 Low | **{low_cnt}** |",
+            f"| 🔵 Info | **{info_cnt}** |",
+            f"| ✅ Passed Controls | **{len(passed)}** |",
             "",
         ])
+
+    # --- Fix First (High Priority) ---
+    if lang == "uz":
+        lines.append("## 🚨 2. Birinchi navbatda tuzating (Yuqori xavf)")
+    else:
+        lines.append("## 🚨 2. Fix First (High Priority)")
+    lines.append("")
+
+    if not high_findings:
+        lines.append(
+            "✅ Yuqori xavfli (High) kamchiliklar aniqlanmadi."
+            if lang == "uz"
+            else "✅ No High-severity issues were detected."
+        )
+        lines.append("")
+    else:
+        for idx, hf in enumerate(high_findings, start=1):
+            title = hf.get("title_uz" if lang == "uz" else "title_en", "")
+            owasp = hf.get("owasp", "A05:2021 Security Misconfiguration")
+            lines.append(f"{idx}. **{title}** — `{owasp}`")
+        lines.append("")
 
     # --- Technical Overview ---
     if scan_type == "website":
@@ -97,10 +176,11 @@ def generate_readme_report(result: dict[str, Any], lang: str = "uz") -> str:
         ssl_info = details.get("ssl", {})
         ports_info = details.get("ports", {})
         http_info = details.get("http", {})
+        active_info = details.get("active")
 
         if lang == "uz":
             lines.extend([
-                "## 🌐 2. Texnik diagnostika ma'lumotlari",
+                "## 🌐 3. Texnik diagnostika ma'lumotlari",
                 "",
                 "### DNS Yozuvlari",
                 f"- **A yozuvlari (IP):** `{', '.join(dns_info.get('a_records') or ['Topilmadi'])}`",
@@ -117,6 +197,10 @@ def generate_readme_report(result: dict[str, Any], lang: str = "uz") -> str:
                 "### Asosiy Veb-Portlar (Passiv tekshiruv)",
                 f"- **80-port (HTTP):** {'🟢 Ochiq' if ports_info.get('80', {}).get('open') else '⚪ Yopiq'}",
                 f"- **443-port (HTTPS):** {'🟢 Ochiq' if ports_info.get('443', {}).get('open') else '⚪ Yopiq'}",
+            ])
+            if active_info:
+                lines.append(f"- **Aktiv skan HTTP so'rovlari:** `{active_info.get('requests_sent', 0)} / 25`")
+            lines.extend([
                 "",
                 "### HTTP Security Headers",
                 "| Sarlavha (Header) | Holati | Qiymati |",
@@ -124,7 +208,7 @@ def generate_readme_report(result: dict[str, Any], lang: str = "uz") -> str:
             ])
         else:
             lines.extend([
-                "## 🌐 2. Technical Diagnostics",
+                "## 🌐 3. Technical Diagnostics",
                 "",
                 "### DNS Records",
                 f"- **A Records:** `{', '.join(dns_info.get('a_records') or ['None'])}`",
@@ -141,6 +225,10 @@ def generate_readme_report(result: dict[str, Any], lang: str = "uz") -> str:
                 "### Standard Web Ports (Passive Check)",
                 f"- **Port 80 (HTTP):** {'🟢 Open' if ports_info.get('80', {}).get('open') else '⚪ Closed'}",
                 f"- **Port 443 (HTTPS):** {'🟢 Open' if ports_info.get('443', {}).get('open') else '⚪ Closed'}",
+            ])
+            if active_info:
+                lines.append(f"- **Active Scan HTTP Requests:** `{active_info.get('requests_sent', 0)} / 25`")
+            lines.extend([
                 "",
                 "### HTTP Security Headers",
                 "| Header | Status | Value |",
@@ -157,7 +245,7 @@ def generate_readme_report(result: dict[str, Any], lang: str = "uz") -> str:
     else:
         if lang == "uz":
             lines.extend([
-                "## 📱 2. Fayl ma'lumotlari",
+                "## 📱 3. Fayl ma'lumotlari",
                 "",
                 f"- **Fayl nomi:** `{details.get('filename', target)}`",
                 f"- **Aniqlangan turi:** {details.get('detected_type', 'Noma’lum')}",
@@ -166,7 +254,7 @@ def generate_readme_report(result: dict[str, Any], lang: str = "uz") -> str:
             ])
         else:
             lines.extend([
-                "## 📱 2. File Metadata",
+                "## 📱 3. File Metadata",
                 "",
                 f"- **Filename:** `{details.get('filename', target)}`",
                 f"- **Detected Type:** {details.get('detected_type', 'Unknown')}",
@@ -174,65 +262,86 @@ def generate_readme_report(result: dict[str, Any], lang: str = "uz") -> str:
                 "",
             ])
 
-    # --- Detailed Findings ---
-    lines.append("## 🔍 3. Aniqlangan kamchiliklar va tuzatish yo'riqnomasi" if lang == "uz" else "## 🔍 3. Findings & Remediation Guide")
+    # --- Findings Grouped by OWASP Top 10 ---
+    lines.append(
+        "## 🔍 4. OWASP Top 10 toifalari bo'yicha batafsil topilmalar"
+        if lang == "uz"
+        else "## 🔍 4. Detailed Findings by OWASP Top 10 Category"
+    )
     lines.append("")
 
     if not findings:
         lines.append(
-            "🎉 **Ajoyib!** Ushbu passiv tekshiruv davomida jiddiy xavfsizlik kamchiliklari aniqlanmadi."
+            "🎉 **Ajoyib!** Ushbu tekshiruv davomida xavfsizlik kamchiliklari aniqlanmadi."
             if lang == "uz"
-            else "🎉 **Great job!** No security issues were detected during this passive check."
+            else "🎉 **Great job!** No security issues were detected during this audit."
         )
         lines.append("")
     else:
-        for idx, item in enumerate(findings, start=1):
-            sev = sev_map.get(item.get("severity", "low"), item.get("severity", "low"))
-            title = item.get("title_uz" if lang == "uz" else "title_en", "")
-            why = item.get("why_uz" if lang == "uz" else "why_en", "")
-            fix = item.get("fix_uz" if lang == "uz" else "fix_en", "")
-            fix_code = item.get("fix_code", "")
-            category = item.get("category", "")
+        grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        for item in findings:
+            owasp_cat = item.get("owasp") or "A05:2021 Security Misconfiguration"
+            grouped[owasp_cat].append(item)
 
-            lines.append(f"### {idx}. {title}")
+        counter = 1
+        for owasp_cat in sorted(grouped.keys()):
+            lines.append(f"### 🏷️ {owasp_cat}")
             lines.append("")
-            if lang == "uz":
-                lines.append(f"- **Kategoriya:** {category}")
-                lines.append(f"- **Xavf darajasi:** {sev}")
-                lines.append(f"- **Nima uchun xavfli?** {why}")
-                lines.append(f"- **Qanday tuzatish kerak?** {fix}")
-            else:
-                lines.append(f"- **Category:** {category}")
-                lines.append(f"- **Severity:** {sev}")
-                lines.append(f"- **Why is it dangerous?** {why}")
-                lines.append(f"- **How to fix:** {fix}")
+            for item in grouped[owasp_cat]:
+                sev = sev_map.get(item.get("severity", "low"), item.get("severity", "low"))
+                title = item.get("title_uz" if lang == "uz" else "title_en", "")
+                why = item.get("why_uz" if lang == "uz" else "why_en", "")
+                fix = item.get("fix_uz" if lang == "uz" else "fix_en", "")
+                fix_code = item.get("fix_code", "")
+                category = item.get("category", "")
+                ev_text = _format_evidence(item.get("evidence"), lang)
 
-            if fix_code:
-                lines.extend(["", "```bash", fix_code, "```"])
-            lines.append("")
+                lines.append(f"#### {counter}. {title}")
+                lines.append("")
+                if lang == "uz":
+                    lines.append(f"- **Kategoriya:** {category}")
+                    lines.append(f"- **Xavf darajasi:** {sev}")
+                    if ev_text:
+                        lines.append(f"- **Dalil (Evidence):** {ev_text}")
+                    lines.append(f"- **Nima uchun xavfli?** {why}")
+                    lines.append(f"- **Qanday tuzatish kerak?** {fix}")
+                else:
+                    lines.append(f"- **Category:** {category}")
+                    lines.append(f"- **Severity:** {sev}")
+                    if ev_text:
+                        lines.append(f"- **Evidence:** {ev_text}")
+                    lines.append(f"- **Why is it dangerous?** {why}")
+                    lines.append(f"- **How to fix:** {fix}")
 
-    # --- Passed Checks ---
+                if fix_code:
+                    lines.extend(["", "```bash", fix_code, "```"])
+                lines.append("")
+                counter += 1
+
+    # --- Passed Controls ---
     if passed:
-        lines.append("## ✅ 4. Ijobiy natijalar" if lang == "uz" else "## ✅ 4. Passed Controls")
+        lines.append("## ✅ 5. Muvaffaqiyatli o'tgan tekshiruvlar" if lang == "uz" else "## ✅ 5. Passed Security Controls")
         lines.append("")
         for p in passed:
             lines.append(f"- {p.get(lang, p.get('uz', ''))}")
         lines.append("")
 
-    # --- Footer / Ethics Disclaimer ---
+    # --- Ethics & Limitations ---
     lines.extend([
         "---",
         "",
-        "## ⚖️ Xavfsizlik va Etika Eslatmasi (CloudSec Audit)" if lang == "uz" else "## ⚖️ Security & Ethics Disclaimer (CloudSec Audit)",
+        "## ⚖️ Etika va Cheklovlar (CloudSec Audit)" if lang == "uz" else "## ⚖️ Ethics & Limitations (CloudSec Audit)",
         "",
         (
-            "Ushbu hisobot **CloudSec Audit** (AWS Academy Cloud Foundations yakuniy mustaqil ishi) tomonidan faqat **xavfsiz va passiv diagnostika** asosida yaratildi. "
-            "Ilova faqat o'zingizga tegishli tizimlarni tekshirish uchun mo'ljallangan. "
-            "**Roadmap v2:** Bank va moliyaviy tizimlar uchun DNS TXT yozuvi orqali domen egaligini tasdiqlash mexanizmi rejalashtirilgan."
+            "Ushbu hisobot **CloudSec Audit** (AWS Academy Cloud Foundations yakuniy mustaqil ishi) tomonidan yaratildi. "
+            "**Faqat egasi tasdiqlangan domenlarda aktiv tekshiruv bajariladi; hech qanday buzuvchi so'rovlar yuborilmagan** "
+            "(faqat `GET`, `HEAD` va `OPTIONS`, 80/443 portlardan tashqari port-skanerlash, fuzzing yoki ekspluatatsiya qilinmaydi). "
+            "Ilova faqat o'zingizga tegishli yoki yozma ruxsat berilgan tizimlarni tekshirish uchun mo'ljallangan."
             if lang == "uz"
-            else "This report was generated by **CloudSec Audit** (AWS Academy Cloud Foundations Capstone Project) using **safe, passive diagnostics only**. "
-            "Use this tool exclusively on systems you own or have explicit authorization to test. "
-            "**Roadmap v2:** DNS TXT ownership verification for banking and financial systems."
+            else "This report was generated by **CloudSec Audit** (AWS Academy Cloud Foundations Capstone Project). "
+            "**Active checks run strictly on ownership-verified domains; no destructive requests were sent** "
+            "(only `GET`, `HEAD`, and `OPTIONS`; no port scanning beyond 80/443, no fuzzing, and no exploitation). "
+            "Use this tool exclusively on systems you own or have explicit authorization to test."
         ),
         "",
     ])

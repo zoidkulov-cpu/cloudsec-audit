@@ -1,87 +1,98 @@
 # 🛡️ CloudSec Audit
 
-**CloudSec Audit** — bu **AWS Academy Cloud Foundations** kursi yakuniy mustaqil ishi uchun yaratilgan **xavfsiz va passiv xavfsizlik diagnostikasi** veb-ilovasidir. Ilova FastAPI (Python) asosida yozilgan va **Render.com** bepul hostingiga joylashtirish uchun to'liq tayyorlangan.
+**CloudSec Audit** — **AWS Academy Cloud Foundations** kursi yakuniy mustaqil ishi uchun yaratilgan **xavfsiz passiv va egalik-tasdiqlangan aktiv xavfsizlik diagnostikasi** veb-ilovasi. FastAPI (Python) asosida qurilgan va **Render.com** da joylashtirish uchun tayyor.
 
 ---
 
-## ✨ Asosiy funksiyalar (MVP)
+## ✨ Asosiy funksiyalar
 
-1. **🌐 Veb-sayt / URL xavfsizlik va tarmoq tekshiruvi (passiv):**
-   - **DNS yozuvlari:** `A`, `MX`, `TXT` — `SPF` va `_dmarc` (`DMARC`) yozuvlari mavjudligini tekshirish.
-   - **SSL/TLS sertifikat:** HTTPS faolligi, sertifikat emitenti (Issuer), amal qilish muddati va qolgan kunlar soni.
-   - **HTTP Security Headers:** `Strict-Transport-Security`, `Content-Security-Policy`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`.
-   - **Asosiy veb-portlar:** faqat `80` (HTTP) va `443` (HTTPS) portlar ochiqligi hamda `HTTP → HTTPS` yo'naltirish holati (agressiv port-skanerlash qilinmaydi).
+### 1. 🌐 Veb-sayt Passiv Diagnostikasi (barcha domenlar uchun)
+- **SSRF himoyasi (`safe_get`):** har bir so'rov va redirect qadamida (maks. 5 ta) `socket.getaddrinfo` orqali barcha IPv4 va IPv6 manzillar tekshiriladi (`private`, `loopback`, `link-local`, `reserved`, `multicast`, `unspecified`, `169.254.169.254` bloklanadi; faqat `http`/`https` va `80`/`443` portlar).
+- **DNS yozuvlari:** `A`, `MX`, `TXT` (`SPF`), `_dmarc` (`DMARC`, RFC 7489 bo'yicha asosiy domen merosi bilan), `CAA` va `DNSSEC` (`DNSKEY`).
+- **SSL/TLS sertifikat:** HTTPS faolligi, emitent (Issuer), amal qilish muddati, qolgan kunlar va protokol (`TLSv1.3`).
+- **HTTP Security Headers (borligi + sifati):** `Strict-Transport-Security` (`max-age`), `Content-Security-Policy` (`unsafe-inline`/`unsafe-eval`/`*`/`default-src`/`frame-ancestors`), `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, hamda `Server`/`X-Powered-By` versiya oshkor bo'lishi.
+- **Cookie bayroqlari:** `Set-Cookie` da `Secure`, `HttpOnly`, `SameSite` tekshiruvi (cookie qiymatlari hech qachon hisobotga yozilmaydi).
+- **Qo'shimcha passiv tekshiruvlar:** `/.well-known/security.txt`, HTTPS sahifada Mixed Content (`src="http://..."`), hamda eskirgan JS kutubxonalari (`jQuery < 3.5.0`, `Bootstrap < 4.3.1`, `AngularJS < 1.8.0`).
 
-2. **📱 Mobil ilova / konfiguratsiya fayli statik tahlili:**
-   - `AndroidManifest.xml`, `package.json`, `.json`, `.txt`, `.env` fayllarini xavfsiz tahlil qiladi.
-   - Xavfli Android ruxsatlari (`READ_SMS`, `SEND_SMS`, `ACCESS_FINE_LOCATION`, `SYSTEM_ALERT_WINDOW` va b.), `android:debuggable="true"`, `usesCleartextTraffic="true"` hamda ochiq qolgan AWS/Google API kalitlari va parollarni aniqlaydi.
+### 2. 🔐 Domen Egaligini Tasdiqlash va Aktiv Rejim
+- **Holatsiz HMAC-SHA256 token:** `POST /api/verify/start` domen uchun 24 belgili token yaratadi; `POST /api/verify/check` quyidagi ikki usuldan birini tekshiradi:
+  1. **DNS TXT:** `cloudsec-verify=<token>`
+  2. **Fayl:** `https://<domain>/.well-known/cloudsec-verify.txt`
+- Tasdiqlangach **24 soatlik** imzolangan `verification` tokeni beriladi; unsiz `mode="active"` so'rovlariga `403 Forbidden` qaytadi.
+- **Aktiv tekshiruvlar (maks. 25 HTTP so'rov, ≥200 ms pauza, 5s timeout, 4 KB stream limit, faqat `GET`/`HEAD`/`OPTIONS`):**
+  1. Soft-404 bazasi (`/cloudsec-<random>.txt`)
+  2. Ochiq maxfiy fayllar (`/.git/HEAD`, `/.git/config`, `/.env`, `/.DS_Store`, `/backup.zip`, `/backup.sql`, `/db.sql`, `/config.php.bak`, `/wp-config.php.bak`, `/phpinfo.php`, `/server-status`)
+  3. Directory listing (`/images/`, `/uploads/`, `/assets/`, `/static/`)
+  4. CORS siyosati tekshiruvi (`Origin: https://cloudsec-audit-test.example`)
+  5. `OPTIONS /` orqali `Allow` metodlari (`TRACE`, `PUT`, `DELETE` — o'zini yubormasdan)
+  6. Eski TLS (≤ TLS 1.1) qo'llab-quvvatlanishi tekshiruvi
 
-3. **📄 Avtomatik `README.md` hisobot generatsiyasi:**
-   - Natijalarni O'zbek (yoki Ingliz) tilida tushunarli kartochkalarda ko'rsatadi.
-   - Har bir kamchilik uchun **Muammo nomi**, **Xavf darajasi (Past/O'rta/Yuqori)**, **Nima uchun xavfli ekani** va **Qanday tuzatish kerakligi** (Nginx/Apache/DNS/Kod misollari bilan) yozilgan `README.md` faylini 1 tugma bilan yuklab olish imkoniyati.
+### 3. 📱 Mobil / Konfiguratsiya Fayli Statik Tahlili (maks. 20 MB)
+- `AndroidManifest.xml` (`defusedxml` bilan xavfsiz XML tahlil), `package.json`, `.json`, `.env`, `.txt`, `.yaml`, `.xml`, `.log` fayllarida xavfli ruxsatlar, debug rejimi va ochiq AWS/Google API kalitlari hamda parollarni aniqlaydi.
 
-4. **⚖️ Xavfsizlik va Etika (Roadmap v2):**
-   - Faqat o'z tizimlaringizni passiv diagnostika qilish uchun mo'ljallangan.
-   - **v2 reja:** bank va moliyaviy tizimlar uchun DNS `TXT` yozuvi orqali domen egaligini tasdiqlash.
+### 4. 📄 OWASP Top 10 `README.md` Hisobot va Ball Tizimi
+- Har bir topilmada `owasp` toifasi va maskalangan `evidence` (so'rov + qisqa javob) mavjud.
+- **Ball formulasi:** `high: -20`, `medium: -8`, `low: -3`, `info: 0` (bitta toifadan jami ayirma ko'pi bilan `-30`).
+- Hisobot tuzilmasi: Executive Summary, **Birinchi navbatda tuzating**, Texnik diagnostika, OWASP Top 10 bo'yicha topilmalar, Muvaffaqiyatli tekshiruvlar, Etika va cheklovlar.
 
 ---
 
-## 📁 Loyiha tuzilmasi
+## 📁 Arxitektura va Loyiha Tuzilmasi
 
 ```text
 cloudsec-audit/
-├── main.py                # FastAPI ilovasi va API endpointlar
-├── scanner.py             # DNS, SSL/TLS, HTTP Headers, 80/443 port va statik fayl tekshiruvi
-├── report_generator.py    # Avtomatik README.md hisobot generatori (UZ / EN)
+├── main.py                # FastAPI ilovasi, slowapi rate limit (5/min), qat'iy CSP, API endpointlar
+├── scanner.py             # SSRF-xavfsiz safe_get, DNS/SSL/Headers/Portlar va statik fayl skaneri
+├── verification.py        # HMAC-SHA256 domen egaligini tasdiqlash va 24 soatlik token
+├── active_checks.py       # Kengaytirilgan passiv va tasdiqlangan aktiv tekshiruvlar
+├── report_generator.py    # OWASP Top 10 guruhlangan README.md hisobot generatori (UZ / EN)
 ├── templates/
-│   └── index.html         # Zamonaviy dark/cybersecurity interfeys (HTML/CSS/JS)
-├── requirements.txt       # Python kutubxonalari
+│   └── index.html         # Qat'iy CSP ga mos (inline JS/CSS siz) interfeys
+├── static/
+│   ├── style.css          # Dark/cybersecurity stillari
+│   └── app.js             # Frontend mantiqi (addEventListener, Aktiv rejim oynasi)
+├── tests/
+│   └── test_cloudsec.py   # Pytest testlari (SSRF, HMAC, Soft-404, API moslik)
+├── requirements.txt       # Pinned Python kutubxonalari
 ├── Procfile               # Render.com ishga tushirish buyrug'i
 └── README.md              # Loyiha hujjati
 ```
 
 ---
 
-## 🚀 Mahalliy kompyuterda (Local) ishga tushirish
+## ⚙️ Muhit o'zgaruvchilari (Environment Variables)
 
-1. Loyiha papkasiga o'ting:
-   ```bash
-   cd cloudsec-audit
-   ```
-
-2. Virtual muhit yarating va faollashtiring:
-   - **Windows (PowerShell):**
-     ```powershell
-     python -m venv venv
-     .\venv\Scripts\Activate.ps1
-     ```
-   - **Linux / macOS:**
-     ```bash
-     python3 -m venv venv
-     source venv/bin/activate
-     ```
-
-3. Kutubxonalarni o'rnating:
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-4. Serverni ishga tushiring:
-   ```bash
-   uvicorn main:app --reload
-   ```
-
-5. Brauzerda oching: `http://127.0.0.1:8000`
+| O'zgaruvchi | Majburiymi | Tavsifi |
+| :--- | :---: | :--- |
+| `SECRET_KEY` | Ha (Production) | Domen egaligini tasdiqlash tokenlari uchun HMAC-SHA256 maxfiy kaliti. O'rnatilmasa dev uchun vaqtinchalik tasodifiy kalit yaratiladi (ogohlantirish bilan). |
+| `PORT` | Ixtiyoriy | Server porti (standart: `8000`; Render.com avtomatik beradi). |
 
 ---
 
-## ☁️ Render.com (Bepul hosting) ga joylashtirish
+## 🚀 Mahalliy kompyuterda ishga tushirish va testlar
 
-1. Loyihani GitHub repozitoriysiga yuklang (`git init`, `git add .`, `git commit`, `git push`).
-2. [Render.com](https://render.com) saytiga kiring va **New → Web Service** tugmasini bosing.
-3. GitHub repozitoriyingizni tanlang va quyidagi sozlamalarni kiriting:
-   - **Runtime:** `Python 3`
-   - **Build Command:** `pip install -r requirements.txt`
-   - **Start Command:** `uvicorn main:app --host 0.0.0.0 --port $PORT`
-   - **Instance Type:** `Free`
-4. **Create Web Service** tugmasini bosing — bir necha daqiqada saytingiz `https://<nomi>.onrender.com` manzilida ishga tushadi!
+```powershell
+cd C:\Users\zoidk\.gemini\antigravity\scratch\cloudsec-audit
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+
+# Ixtiyoriy: SECRET_KEY o'rnatish
+$env:SECRET_KEY="kuchli-tasodifiy-maxfiy-kalit"
+
+# Serverni ishga tushirish
+uvicorn main:app --host 127.0.0.1 --port 8000
+```
+
+Testlarni ishga tushirish (`pytest` va `httpx` o'rnatilgan muhitda):
+```powershell
+pip install pytest httpx
+pytest -v
+```
+
+---
+
+## ⚖️ Etika va Xavfsizlik Qoidalari
+- Hech qanday buzuvchi so'rov (`POST`/`PUT`/`DELETE` ekspluatatsiya, parol tanlash, fuzzing, SQLi/XSS payload, 80/443 dan boshqa port-skanerlash) yuborilmaydi.
+- Aktiv tekshiruvlar **faqat egasi tasdiqlangan domenlarda** ishlaydi.
+- Ilova faqat o'zingizga tegishli yoki yozma ruxsat berilgan tizimlarni diagnostika qilish uchun mo'ljallangan.

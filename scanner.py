@@ -13,11 +13,12 @@ import json
 import re
 import socket
 import ssl
-import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
+import defusedxml.ElementTree as ET
+from defusedxml.common import DefusedXmlException
 import dns.exception
 import dns.resolver
 import requests
@@ -171,11 +172,155 @@ SECRET_PATTERNS: list[dict[str, Any]] = [
 
 
 # ---------------------------------------------------------------------------
-# Helpers
+# Helpers & SSRF Protection
 # ---------------------------------------------------------------------------
 
+ALLOWED_SCHEMES = {"http", "https"}
+ALLOWED_PORTS = {80, 443}
+METADATA_IPS = {"169.254.169.254"}
+
+
+class SSRFError(ValueError):
+    """Raised when a target URL or redirect resolves to a forbidden address, scheme, or port."""
+
+
+def _is_forbidden_ip(ip_str: str) -> bool:
+    """Return True if an IPv4 or IPv6 address is private, loopback, link-local, metadata, or non-public."""
+    ip_obj = ipaddress.ip_address(ip_str)
+    if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped is not None:
+        ip_obj = ip_obj.ipv4_mapped
+    if str(ip_obj) in METADATA_IPS:
+        return True
+    return (
+        ip_obj.is_private
+        or ip_obj.is_loopback
+        or ip_obj.is_link_local
+        or ip_obj.is_reserved
+        or ip_obj.is_multicast
+        or ip_obj.is_unspecified
+    )
+
+
+def validate_host_ips(host: str, port: int = 443) -> list[str]:
+    """Resolve host using socket.getaddrinfo (IPv4 + IPv6) and reject any forbidden IP."""
+    try:
+        addr_infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except socket.gaierror as exc:
+        raise ValueError(f"Domen IP manzilini aniqlab bo'lmadi (DNS xatosi): '{host}'.") from exc
+
+    if not addr_infos:
+        raise ValueError(f"Domen uchun IP manzil topilmadi: '{host}'.")
+
+    resolved_ips: list[str] = []
+    for _family, _socktype, _proto, _canonname, sockaddr in addr_infos:
+        ip_str = sockaddr[0]
+        if _is_forbidden_ip(ip_str):
+            raise SSRFError(
+                f"Xavfsizlik sababli ichki yoki ruxsat etilmagan IP manzilga ({ip_str}) ulanish taqiqlangan."
+            )
+        if ip_str not in resolved_ips:
+            resolved_ips.append(ip_str)
+    return resolved_ips
+
+
+def validate_url_for_ssrf(url: str) -> tuple[str, int]:
+    """Validate URL scheme (http/https), port (80/443), and all resolved IPv4/IPv6 addresses."""
+    parsed = urlparse(url)
+    scheme = (parsed.scheme or "").lower()
+    if scheme not in ALLOWED_SCHEMES:
+        raise SSRFError(f"Faqat http va https sxemalariga ruxsat etilgan (berilgan: '{scheme}').")
+
+    host = (parsed.hostname or "").strip().lower().rstrip(".")
+    if not host:
+        raise SSRFError("URL tarkibida host nomi topilmadi.")
+    if host in {"localhost", "localhost.localdomain"} or host.endswith(".local"):
+        raise SSRFError("Ichki/lokal manzillarni skanerlash taqiqlangan.")
+
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise SSRFError("URL porti noto'g'ri.") from exc
+
+    effective_port = port if port is not None else (443 if scheme == "https" else 80)
+    if effective_port not in ALLOWED_PORTS:
+        raise SSRFError(f"Faqat 80 va 443 portlarga ruxsat etilgan (berilgan port: {effective_port}).")
+
+    # Direct IP literal check before DNS lookup
+    try:
+        is_forbidden_literal = _is_forbidden_ip(host)
+    except ValueError:
+        is_forbidden_literal = False
+    if is_forbidden_literal:
+        raise SSRFError(
+            f"Xavfsizlik sababli ichki yoki ruxsat etilmagan IP manzilga ({host}) ulanish taqiqlangan."
+        )
+
+    validate_host_ips(host, effective_port)
+    return host, effective_port
+
+
+def safe_get(
+    url: str,
+    *,
+    method: str = "GET",
+    headers: dict[str, str] | None = None,
+    timeout: float = 5.0,
+    max_redirects: int = 5,
+    max_bytes: int = 4096,
+) -> requests.Response:
+    """Perform an SSRF-safe HTTP request (GET/HEAD/OPTIONS only) with manual redirect validation and stream cap."""
+    method_upper = method.upper()
+    if method_upper not in {"GET", "HEAD", "OPTIONS"}:
+        raise ValueError(f"Faqat GET, HEAD va OPTIONS metodlariga ruxsat etilgan (berilgan: {method_upper}).")
+
+    req_headers = {"User-Agent": "CloudSec-Audit/1.0 (Passive Security Diagnostic)"}
+    if headers:
+        req_headers.update(headers)
+
+    current_url = url
+    for _ in range(max_redirects + 1):
+        validate_url_for_ssrf(current_url)
+        resp = requests.request(
+            method_upper,
+            current_url,
+            headers=req_headers,
+            timeout=timeout,
+            allow_redirects=False,
+            stream=True,
+        )
+
+        if resp.status_code in {301, 302, 303, 307, 308} and "Location" in resp.headers:
+            location = resp.headers["Location"]
+            resp.close()
+            current_url = urljoin(current_url, location)
+            continue
+
+        chunks: list[bytes] = []
+        total = 0
+        try:
+            if method_upper != "HEAD":
+                for chunk in resp.iter_content(chunk_size=1024):
+                    if not chunk:
+                        continue
+                    remaining = max_bytes - total
+                    if remaining <= 0:
+                        break
+                    chunks.append(chunk[:remaining])
+                    total += min(len(chunk), remaining)
+                    if total >= max_bytes:
+                        break
+        finally:
+            resp.close()
+
+        resp._content = b"".join(chunks)
+        resp._content_consumed = True
+        return resp
+
+    raise SSRFError(f"Juda ko'p yo'naltirish (redirect > {max_redirects}).")
+
+
 def normalize_domain(raw_input: str) -> str:
-    """Extract and validate a clean hostname from user input."""
+    """Extract and validate a clean public hostname from user input (IPv4/IPv6 SSRF safe)."""
     target = (raw_input or "").strip()
     if not target:
         raise ValueError("Domen yoki URL kiritilmadi.")
@@ -184,27 +329,42 @@ def normalize_domain(raw_input: str) -> str:
         target = f"https://{target}"
 
     parsed = urlparse(target)
-    host = (parsed.hostname or "").strip().lower().rstrip(".")
+    scheme = (parsed.scheme or "").lower()
+    if scheme not in ALLOWED_SCHEMES:
+        raise SSRFError(f"Faqat http va https sxemalariga ruxsat etilgan (berilgan: '{scheme}').")
 
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("URL porti noto'g'ri.") from exc
+    if port is not None and port not in ALLOWED_PORTS:
+        raise SSRFError(f"Faqat 80 va 443 portlarga ruxsat etilgan (berilgan port: {port}).")
+
+    host = (parsed.hostname or "").strip().lower().rstrip(".")
     if not host:
         raise ValueError("Noto'g'ri domen yoki URL formati.")
 
-    # Basic hostname validation
-    if len(host) > 253 or not re.match(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$", host):
+    # Reject localhost / .local explicitly
+    if host in {"localhost", "localhost.localdomain"} or host.endswith(".local"):
+        raise SSRFError("Ichki/lokal manzillarni skanerlash taqiqlangan.")
+
+    # Reject literal IPv4 / IPv6 addresses that are forbidden
+    try:
+        is_forbidden_literal = _is_forbidden_ip(host)
+    except ValueError:
+        is_forbidden_literal = False
+    if is_forbidden_literal:
+        raise SSRFError(f"Xavfsizlik sababli ichki yoki ruxsat etilmagan IP manzil ({host}) taqiqlangan.")
+
+    # Basic hostname format validation
+    if len(host) > 253 or not re.match(
+        r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$",
+        host,
+    ):
         raise ValueError(f"Noto'g'ri domen nomi: '{host}'. Masalan: example.com")
 
-    # Block localhost / private IPs to prevent SSRF abuse
-    if host in {"localhost", "localhost.localdomain"} or host.endswith(".local"):
-        raise ValueError("Ichki/lokal manzillarni skanerlash taqiqlangan.")
-
-    try:
-        resolved_ip = socket.gethostbyname(host)
-        ip_obj = ipaddress.ip_address(resolved_ip)
-        if ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local or ip_obj.is_reserved:
-            raise ValueError("Xavfsizlik sababli ichki (private/loopback) IP manzillarni tekshirish taqiqlangan.")
-    except socket.gaierror:
-        # Let DNS check report NXDOMAIN gracefully
-        pass
+    # Resolve all IPv4 and IPv6 addresses via getaddrinfo and reject any non-public IP or DNS failure
+    validate_host_ips(host, port or 443)
 
     return host
 
@@ -217,18 +377,23 @@ def mask_secret(value: str) -> str:
 
 
 def calculate_score(findings: list[dict[str, Any]]) -> dict[str, Any]:
-    """Compute a 0-100 security score and grade based on findings."""
+    """Compute a 0-100 security score and grade: high -20, medium -8, low -3, info 0 (max -30 per category)."""
+    penalties = {"high": 20, "medium": 8, "low": 3, "info": 0}
+    max_category_penalty = 30
+
     score = 100
     counts = {"high": 0, "medium": 0, "low": 0, "info": 0}
+    cat_deductions: dict[str, int] = {}
+
     for f in findings:
         sev = f.get("severity", "low")
         counts[sev] = counts.get(sev, 0) + 1
-        if sev == "high":
-            score -= 22
-        elif sev == "medium":
-            score -= 12
-        elif sev == "low":
-            score -= 5
+        cat = f.get("category", "General")
+        raw_pen = penalties.get(sev, 0)
+        already = cat_deductions.get(cat, 0)
+        applied = min(raw_pen, max(0, max_category_penalty - already))
+        cat_deductions[cat] = already + applied
+        score -= applied
 
     score = max(0, min(100, score))
     if score >= 90:
@@ -398,33 +563,33 @@ def check_http_headers(domain: str) -> dict[str, Any]:
 
     req_headers = {"User-Agent": "CloudSec-Audit/1.0 (Passive Security Diagnostic)"}
 
-    # Check if HTTP redirects to HTTPS
+    # Check if HTTP redirects to HTTPS (SSRF-safe)
     try:
-        http_resp = requests.get(
+        http_resp = safe_get(
             f"http://{domain}",
-            timeout=5,
-            allow_redirects=True,
+            timeout=5.0,
             headers=req_headers,
+            max_bytes=4096,
         )
         if http_resp.url.startswith("https://"):
             result["http_to_https_redirect"] = True
-    except requests.RequestException:
+    except (requests.RequestException, SSRFError, ValueError):
         pass
 
-    # Fetch HTTPS first, fallback to HTTP
+    # Fetch HTTPS first, fallback to HTTP (SSRF-safe)
     response = None
     for scheme in ("https", "http"):
         try:
-            response = requests.get(
+            response = safe_get(
                 f"{scheme}://{domain}",
-                timeout=6,
-                allow_redirects=True,
+                timeout=5.0,
                 headers=req_headers,
+                max_bytes=4096,
             )
             result["url_checked"] = response.url
             result["status_code"] = response.status_code
             break
-        except requests.RequestException as exc:
+        except (requests.RequestException, SSRFError, ValueError) as exc:
             result["error"] = str(exc)
 
     if response is None:
@@ -432,6 +597,7 @@ def check_http_headers(domain: str) -> dict[str, Any]:
 
     result["error"] = None
     result["server_header"] = response.headers.get("Server")
+    result["_response"] = response
 
     for header in SECURITY_HEADERS:
         val = response.headers.get(header)
@@ -443,8 +609,11 @@ def check_http_headers(domain: str) -> dict[str, Any]:
     return result
 
 
-def scan_website(raw_target: str) -> dict[str, Any]:
-    """Run all passive website diagnostics and produce structured findings."""
+def scan_website(raw_target: str, mode: str = "passive") -> dict[str, Any]:
+    """Run passive (and optionally authorized active) website diagnostics."""
+    from active_checks import run_active_checks, run_extra_passive_checks
+
+    scan_mode = "active" if mode == "active" else "passive"
     domain = normalize_domain(raw_target)
     timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
 
@@ -452,6 +621,7 @@ def scan_website(raw_target: str) -> dict[str, Any]:
     ports_res = check_ports(domain)
     ssl_res = check_ssl(domain)
     http_res = check_http_headers(domain)
+    raw_response = http_res.pop("_response", None)
 
     findings: list[dict[str, Any]] = []
     passed: list[dict[str, str]] = []
@@ -462,6 +632,11 @@ def scan_website(raw_target: str) -> dict[str, Any]:
             "id": "ssl_invalid",
             "category": "SSL/TLS",
             "severity": "high",
+            "owasp": "A02:2021 Cryptographic Failures",
+            "evidence": {
+                "request": f"TLS handshake {domain}:443",
+                "response": (ssl_res.get("error") or "SSL/TLS ulanish muvaffaqiyatsiz")[:200],
+            },
             "title_uz": "HTTPS / SSL sertifikati ishlamayapti yoki yaroqsiz",
             "title_en": "HTTPS / SSL certificate is missing or invalid",
             "why_uz": "SSL/TLS sertifikati bo'lmasa yoki yaroqsiz bo'lsa, foydalanuvchi va server o'rtasidagi trafik shifrlanmaydi (MITM hujumi xavfi) va brauzerlar xavfsizlik ogohlantirishini ko'rsatadi.",
@@ -477,6 +652,11 @@ def scan_website(raw_target: str) -> dict[str, Any]:
                 "id": "ssl_expiring_soon",
                 "category": "SSL/TLS",
                 "severity": "medium",
+                "owasp": "A02:2021 Cryptographic Failures",
+                "evidence": {
+                    "request": f"TLS handshake {domain}:443",
+                    "response": f"Issuer: {ssl_res.get('issuer')} | Expires: {ssl_res.get('not_after')} ({days} days)",
+                },
                 "title_uz": f"SSL sertifikat muddati tugashiga oz qoldi ({days} kun)",
                 "title_en": f"SSL certificate expires soon ({days} days left)",
                 "why_uz": "Sertifikat muddati tugasa, foydalanuvchilar saytga kira olmaydi va ishonch yo'qoladi.",
@@ -497,6 +677,11 @@ def scan_website(raw_target: str) -> dict[str, Any]:
             "id": "no_https_redirect",
             "category": "Tarmoq / HTTP",
             "severity": "medium",
+            "owasp": "A02:2021 Cryptographic Failures",
+            "evidence": {
+                "request": f"GET http://{domain}/",
+                "response": "Port 80 ochiq, lekin HTTPS ga yo'naltirish topilmadi",
+            },
             "title_uz": "HTTP (80-port) avtomatik ravishda HTTPS-ga yo'naltirilmayapti",
             "title_en": "HTTP (port 80) does not automatically redirect to HTTPS",
             "why_uz": "Foydalanuvchilar saytga `http://` orqali kirsa, trafik shifrlanmagan holda uzatilishi mumkin.",
@@ -525,6 +710,11 @@ def scan_website(raw_target: str) -> dict[str, Any]:
                 "id": "dns_missing_spf",
                 "category": "DNS / Email",
                 "severity": "medium",
+                "owasp": "A05:2021 Security Misconfiguration",
+                "evidence": {
+                    "request": f"DNS TXT {domain}",
+                    "response": "v=spf1 yozuvi topilmadi",
+                },
                 "title_uz": "DNS TXT (SPF) yozuvi topilmadi",
                 "title_en": "Missing DNS SPF record",
                 "why_uz": "SPF yozuvi bo'lmasa, tajovuzkorlar sizning domeningiz nomidan soxta (phishing/spoofing) elektron pochta xabarlarini yuborishi osonlashadi.",
@@ -550,6 +740,11 @@ def scan_website(raw_target: str) -> dict[str, Any]:
                 "id": "dns_missing_dmarc",
                 "category": "DNS / Email",
                 "severity": "medium",
+                "owasp": "A05:2021 Security Misconfiguration",
+                "evidence": {
+                    "request": f"DNS TXT _dmarc.{domain}",
+                    "response": "v=DMARC1 yozuvi topilmadi",
+                },
                 "title_uz": "DNS DMARC yozuvi topilmadi",
                 "title_en": "Missing DNS DMARC record",
                 "why_uz": "DMARC yozuvi bo'lmasa, pochta serverlari sizning domeningiz nomidan kelgan soxta xatlarni qanday bloklashni (quarantine/reject) bilmaydi.",
@@ -568,6 +763,7 @@ def scan_website(raw_target: str) -> dict[str, Any]:
     header_rules = {
         "Strict-Transport-Security": {
             "severity": "high",
+            "owasp": "A02:2021 Cryptographic Failures",
             "title_uz": "Strict-Transport-Security (HSTS) sarlavhasi yetishmayapti",
             "title_en": "Missing Strict-Transport-Security (HSTS) header",
             "why_uz": "HSTS bo'lmasa, brauzerlar saytga shifrlanmagan HTTP orqali ulanishga urinishi mumkin, bu esa SSL-stripping hujumlariga yo'l ochadi.",
@@ -578,16 +774,18 @@ def scan_website(raw_target: str) -> dict[str, Any]:
         },
         "Content-Security-Policy": {
             "severity": "high",
+            "owasp": "A05:2021 Security Misconfiguration",
             "title_uz": "Content-Security-Policy (CSP) sarlavhasi yetishmayapti",
             "title_en": "Missing Content-Security-Policy (CSP) header",
             "why_uz": "CSP bo'lmasa, sayt Cross-Site Scripting (XSS) va zararli skriptlarni yuklash hujumlariga qarshi zaifroq bo'ladi.",
             "why_en": "Missing CSP increases exposure to Cross-Site Scripting (XSS) and unauthorized script injection.",
             "fix_uz": "Ruxsat etilgan manbalarni cheklovchi `Content-Security-Policy` sarlavhasini sozlang.",
             "fix_en": "Define a strict Content-Security-Policy header restricting trusted script/style sources.",
-            "fix_code": "# Nginx:\nadd_header Content-Security-Policy \"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';\" always;",
+            "fix_code": "# Nginx:\nadd_header Content-Security-Policy \"default-src 'self'; script-src 'self'; style-src 'self';\" always;",
         },
         "X-Frame-Options": {
             "severity": "medium",
+            "owasp": "A05:2021 Security Misconfiguration",
             "title_uz": "X-Frame-Options sarlavhasi yetishmayapti",
             "title_en": "Missing X-Frame-Options header",
             "why_uz": "Ushbu sarlavha bo'lmasa, tajovuzkorlar saytingizni yashirin `<iframe>` ichida ochib Clickjacking hujumini amalga oshirishi mumkin.",
@@ -598,6 +796,7 @@ def scan_website(raw_target: str) -> dict[str, Any]:
         },
         "X-Content-Type-Options": {
             "severity": "low",
+            "owasp": "A05:2021 Security Misconfiguration",
             "title_uz": "X-Content-Type-Options sarlavhasi yetishmayapti",
             "title_en": "Missing X-Content-Type-Options header",
             "why_uz": "Brauzer fayl turini noto'g'ri taxmin qilishi (MIME-sniffing) oqibatida oddiy matn yoki rasm fayli skript sifatida ishga tushib ketishi mumkin.",
@@ -608,6 +807,7 @@ def scan_website(raw_target: str) -> dict[str, Any]:
         },
         "Referrer-Policy": {
             "severity": "low",
+            "owasp": "A05:2021 Security Misconfiguration",
             "title_uz": "Referrer-Policy sarlavhasi yetishmayapti",
             "title_en": "Missing Referrer-Policy header",
             "why_uz": "Foydalanuvchi tashqi havolaga o'tganda URL tarkibidagi maxfiy parametrlar (masalan, tokenlar) Referer sarlavhasi orqali uchinchi saytlarga o'tib ketishi mumkin.",
@@ -618,13 +818,25 @@ def scan_website(raw_target: str) -> dict[str, Any]:
         },
     }
 
+    csp_val_lower = ((http_res.get("headers") or {}).get("Content-Security-Policy", {}).get("value") or "").lower()
     if http_res["headers"]:
         for h_name, rule in header_rules.items():
             h_info = http_res["headers"].get(h_name, {})
             if not h_info.get("present"):
+                # Stage 3 rule: if X-Frame-Options is missing but CSP has frame-ancestors, do not penalize
+                if h_name == "X-Frame-Options" and "frame-ancestors" in csp_val_lower:
+                    passed.append({
+                        "uz": "Clickjacking himoyasi CSP `frame-ancestors` direktivasi orqali ta'minlangan.",
+                        "en": "Clickjacking protection is provided via CSP `frame-ancestors`.",
+                    })
+                    continue
                 findings.append({
                     "id": f"missing_header_{h_name.lower().replace('-', '_')}",
                     "category": "HTTP Security Headers",
+                    "evidence": {
+                        "request": f"GET {http_res.get('url_checked') or f'https://{domain}/'}",
+                        "response": f"HTTP {http_res.get('status_code') or 'N/A'} | {h_name} sarlavhasi yo'q",
+                    },
                     **rule,
                 })
             else:
@@ -633,19 +845,40 @@ def scan_website(raw_target: str) -> dict[str, Any]:
                     "en": f"`{h_name}` header is present.",
                 })
 
+    # --- 5. Extended Passive Checks (Stage 3) ---
+    extra_findings, extra_passed = run_extra_passive_checks(domain, raw_response, http_res.get("url_checked"))
+    findings.extend(extra_findings)
+    passed.extend(extra_passed)
+
+    # --- 6. Authorized Active Checks (Stage 3 — ONLY when verified) ---
+    active_meta: dict[str, Any] | None = None
+    if scan_mode == "active":
+        active_res = run_active_checks(domain)
+        findings.extend(active_res["findings"])
+        passed.extend(active_res["passed"])
+        active_meta = {
+            "requests_sent": active_res["requests_sent"],
+            "soft404_detected": bool(active_res["soft404_baseline"]),
+        }
+
     summary = calculate_score(findings)
+
+    details: dict[str, Any] = {
+        "dns": dns_res,
+        "ports": ports_res,
+        "ssl": ssl_res,
+        "http": http_res,
+    }
+    if active_meta is not None:
+        details["active"] = active_meta
 
     return {
         "scan_type": "website",
+        "mode": scan_mode,
         "target": domain,
         "timestamp": timestamp,
         "summary": summary,
-        "details": {
-            "dns": dns_res,
-            "ports": ports_res,
-            "ssl": ssl_res,
-            "http": http_res,
-        },
+        "details": details,
         "findings": findings,
         "passed": passed,
     }
@@ -713,7 +946,7 @@ def scan_static_file(filename: str, content: str) -> dict[str, Any]:
                             "fix_en": "Set `android:allowBackup=\"false\"` in the `<application>` tag.",
                             "fix_code": '<application\n    android:allowBackup="false"\n    ...>',
                         })
-        except ET.ParseError:
+        except (ET.ParseError, DefusedXmlException):
             # Regex fallback for malformed XML
             for match in re.findall(r'android:name\s*=\s*["\'](android\.permission\.[A-Z0-9_]+)["\']', content):
                 found_perms.add(match)
@@ -830,10 +1063,29 @@ def scan_static_file(filename: str, content: str) -> dict[str, Any]:
             "en": "No exposed AWS/Google API keys, hardcoded passwords, or private keys detected.",
         })
 
+    # Attach OWASP category and masked evidence to every static finding
+    static_owasp_map = {
+        "Android Manifest": "A05:2021 Security Misconfiguration",
+        "Android Ruxsatlar": "A01:2021 Broken Access Control",
+        "Dependency Xavfsizligi": "A06:2021 Vulnerable and Outdated Components",
+        "Statik Kod / Maxfiy Kalitlar": "A02:2021 Cryptographic Failures",
+        "Tarmoq Konfiguratsiyasi": "A02:2021 Cryptographic Failures",
+    }
+    for f in findings:
+        f.setdefault("owasp", static_owasp_map.get(f.get("category", ""), "A05:2021 Security Misconfiguration"))
+        f.setdefault(
+            "evidence",
+            {
+                "request": f"STATIC {filename}",
+                "response": (f.get("title_uz") or "")[:200],
+            },
+        )
+
     summary = calculate_score(findings)
 
     return {
         "scan_type": "file",
+        "mode": "passive",
         "target": filename,
         "timestamp": timestamp,
         "summary": summary,

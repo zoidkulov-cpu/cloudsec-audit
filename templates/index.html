@@ -7,600 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <style>
-    :root {
-      --bg-main: #060a13;
-      --bg-card: #0d1424;
-      --bg-card-hover: #111b30;
-      --bg-input: #09101d;
-      --border: #1e293b;
-      --border-accent: rgba(6, 182, 212, 0.35);
-      --text-primary: #f1f5f9;
-      --text-secondary: #94a3b8;
-      --text-muted: #64748b;
-      --cyan: #06b6d4;
-      --cyan-glow: rgba(6, 182, 212, 0.16);
-      --emerald: #10b981;
-      --emerald-bg: rgba(16, 185, 129, 0.12);
-      --red: #ef4444;
-      --red-bg: rgba(239, 68, 68, 0.12);
-      --amber: #f59e0b;
-      --amber-bg: rgba(245, 158, 11, 0.12);
-      --yellow: #eab308;
-      --yellow-bg: rgba(234, 179, 8, 0.12);
-      --radius: 14px;
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
-    body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: var(--bg-main);
-      background-image:
-        radial-gradient(circle at 15% 10%, rgba(6, 182, 212, 0.09), transparent 35%),
-        radial-gradient(circle at 85% 15%, rgba(16, 185, 129, 0.07), transparent 35%),
-        linear-gradient(rgba(30, 41, 59, 0.25) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(30, 41, 59, 0.25) 1px, transparent 1px);
-      background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
-      color: var(--text-primary);
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      line-height: 1.6;
-    }
-
-    code, pre, .mono {
-      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
-    }
-
-    .container {
-      width: 100%;
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 0 20px;
-    }
-
-    /* Header */
-    header {
-      border-bottom: 1px solid var(--border);
-      background: rgba(6, 10, 19, 0.82);
-      backdrop-filter: blur(12px);
-      position: sticky;
-      top: 0;
-      z-index: 50;
-    }
-
-    .nav-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 14px 0;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .brand-icon {
-      width: 40px;
-      height: 40px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, #06b6d4, #10b981);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 20px;
-      box-shadow: 0 0 20px rgba(6, 182, 212, 0.35);
-    }
-
-    .brand-title {
-      font-weight: 800;
-      font-size: 1.15rem;
-      letter-spacing: -0.02em;
-    }
-
-    .brand-sub {
-      font-size: 0.75rem;
-      color: var(--cyan);
-      font-weight: 500;
-    }
-
-    .nav-right {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .badge-aws {
-      font-size: 0.72rem;
-      padding: 5px 10px;
-      border-radius: 999px;
-      background: rgba(245, 158, 11, 0.12);
-      color: #fbbf24;
-      border: 1px solid rgba(245, 158, 11, 0.3);
-      font-weight: 600;
-    }
-
-    .lang-select {
-      background: var(--bg-card);
-      color: var(--text-primary);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 6px 10px;
-      font-size: 0.82rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    /* Main */
-    main {
-      flex: 1;
-      padding: 36px 0 60px;
-    }
-
-    .hero {
-      text-align: center;
-      max-width: 760px;
-      margin: 0 auto 30px;
-    }
-
-    .hero h1 {
-      font-size: clamp(1.75rem, 3.8vw, 2.5rem);
-      font-weight: 800;
-      letter-spacing: -0.03em;
-      margin-bottom: 10px;
-      background: linear-gradient(90deg, #f8fafc, #67e8f9, #34d399);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-
-    .hero p {
-      color: var(--text-secondary);
-      font-size: 0.98rem;
-    }
-
-    /* Tabs */
-    .tabs {
-      display: flex;
-      justify-content: center;
-      gap: 10px;
-      margin-bottom: 22px;
-      flex-wrap: wrap;
-    }
-
-    .tab-btn {
-      background: var(--bg-card);
-      color: var(--text-secondary);
-      border: 1px solid var(--border);
-      padding: 11px 20px;
-      border-radius: 10px;
-      font-weight: 600;
-      font-size: 0.92rem;
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-
-    .tab-btn:hover {
-      border-color: var(--border-accent);
-      color: var(--text-primary);
-    }
-
-    .tab-btn.active {
-      background: var(--cyan-glow);
-      border-color: var(--cyan);
-      color: #67e8f9;
-      box-shadow: 0 0 18px rgba(6, 182, 212, 0.15);
-    }
-
-    /* Scanner Panel */
-    .panel {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 24px;
-      margin-bottom: 28px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-    }
-
-    .input-row {
-      display: flex;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-
-    .text-input {
-      flex: 1;
-      min-width: 240px;
-      background: var(--bg-input);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 13px 16px;
-      color: var(--text-primary);
-      font-size: 0.98rem;
-      outline: none;
-      transition: border-color 0.2s;
-    }
-
-    .text-input:focus {
-      border-color: var(--cyan);
-      box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.15);
-    }
-
-    .btn-primary {
-      background: linear-gradient(135deg, #0891b2, #059669);
-      color: #fff;
-      border: none;
-      border-radius: 10px;
-      padding: 13px 24px;
-      font-weight: 700;
-      font-size: 0.95rem;
-      cursor: pointer;
-      transition: transform 0.15s ease, filter 0.2s ease;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .btn-primary:hover { filter: brightness(1.1); transform: translateY(-1px); }
-    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
-
-    .btn-secondary {
-      background: #131e33;
-      color: var(--text-primary);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 16px;
-      font-weight: 600;
-      font-size: 0.88rem;
-      cursor: pointer;
-      transition: all 0.2s;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .btn-secondary:hover {
-      border-color: var(--cyan);
-      color: #67e8f9;
-    }
-
-    .quick-chips {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-top: 14px;
-      flex-wrap: wrap;
-      font-size: 0.82rem;
-      color: var(--text-muted);
-    }
-
-    .chip {
-      background: var(--bg-input);
-      border: 1px solid var(--border);
-      color: var(--text-secondary);
-      border-radius: 999px;
-      padding: 4px 12px;
-      font-size: 0.8rem;
-      cursor: pointer;
-      transition: all 0.15s;
-    }
-
-    .chip:hover {
-      border-color: var(--cyan);
-      color: #67e8f9;
-    }
-
-    /* File Upload Dropzone */
-    .dropzone {
-      border: 2px dashed #26354d;
-      border-radius: 12px;
-      padding: 30px 20px;
-      text-align: center;
-      background: var(--bg-input);
-      cursor: pointer;
-      transition: all 0.2s;
-    }
-
-    .dropzone:hover, .dropzone.dragover {
-      border-color: var(--cyan);
-      background: rgba(6, 182, 212, 0.05);
-    }
-
-    .dropzone-icon { font-size: 2rem; margin-bottom: 8px; }
-    .dropzone-title { font-weight: 600; margin-bottom: 4px; }
-    .dropzone-sub { font-size: 0.83rem; color: var(--text-muted); }
-
-    .file-actions {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-top: 16px;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-
-    /* Alert / Loading */
-    .alert-error {
-      background: var(--red-bg);
-      border: 1px solid rgba(239, 68, 68, 0.4);
-      color: #fca5a5;
-      padding: 14px 18px;
-      border-radius: 10px;
-      margin-bottom: 20px;
-      display: none;
-    }
-
-    .loading-box {
-      display: none;
-      text-align: center;
-      padding: 36px 20px;
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      margin-bottom: 24px;
-    }
-
-    .spinner {
-      width: 42px;
-      height: 42px;
-      border: 3px solid rgba(6, 182, 212, 0.2);
-      border-top-color: var(--cyan);
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-      margin: 0 auto 14px;
-    }
-
-    @keyframes spin { to { transform: rotate(360deg); } }
-
-    /* Results */
-    #resultsSection { display: none; }
-
-    .summary-banner {
-      display: grid;
-      grid-template-columns: auto 1fr auto;
-      gap: 22px;
-      align-items: center;
-      background: linear-gradient(135deg, #0d1629, #0b1322);
-      border: 1px solid var(--border-accent);
-      border-radius: var(--radius);
-      padding: 24px;
-      margin-bottom: 24px;
-    }
-
-    @media (max-width: 780px) {
-      .summary-banner { grid-template-columns: 1fr; text-align: center; }
-      .score-circle { margin: 0 auto; }
-      .summary-actions { justify-content: center; }
-    }
-
-    .score-circle {
-      width: 96px;
-      height: 96px;
-      border-radius: 50%;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      border: 4px solid var(--cyan);
-      background: rgba(6, 182, 212, 0.08);
-    }
-
-    .score-num { font-size: 1.75rem; font-weight: 800; line-height: 1.1; }
-    .score-grade { font-size: 0.78rem; font-weight: 700; color: var(--text-secondary); }
-
-    .summary-meta h2 {
-      font-size: 1.25rem;
-      margin-bottom: 6px;
-      word-break: break-all;
-    }
-
-    .stat-pills {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-top: 10px;
-    }
-
-    @media (max-width: 780px) {
-      .stat-pills { justify-content: center; }
-    }
-
-    .pill {
-      font-size: 0.8rem;
-      font-weight: 600;
-      padding: 4px 11px;
-      border-radius: 999px;
-    }
-    .pill-high { background: var(--red-bg); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
-    .pill-med { background: var(--amber-bg); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35); }
-    .pill-low { background: var(--yellow-bg); color: #fef08a; border: 1px solid rgba(234, 179, 8, 0.35); }
-    .pill-pass { background: var(--emerald-bg); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); }
-
-    .summary-actions {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    /* Tech Grid */
-    .section-title {
-      font-size: 1.05rem;
-      font-weight: 700;
-      margin: 26px 0 14px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      color: #e2e8f0;
-    }
-
-    .tech-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
-      gap: 16px;
-      margin-bottom: 24px;
-    }
-
-    .tech-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 18px;
-    }
-
-    .tech-card h3 {
-      font-size: 0.92rem;
-      color: #67e8f9;
-      margin-bottom: 10px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .kv-list { list-style: none; font-size: 0.85rem; }
-    .kv-list li {
-      display: flex;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 6px 0;
-      border-bottom: 1px solid rgba(30, 41, 59, 0.7);
-    }
-    .kv-list li:last-child { border-bottom: none; }
-    .kv-key { color: var(--text-secondary); }
-    .kv-val { font-weight: 600; text-align: right; word-break: break-word; }
-
-    /* Finding Cards */
-    .findings-list {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-
-    .finding-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-left: 4px solid var(--cyan);
-      border-radius: 12px;
-      padding: 20px;
-    }
-
-    .finding-card.sev-high { border-left-color: var(--red); }
-    .finding-card.sev-medium { border-left-color: var(--amber); }
-    .finding-card.sev-low { border-left-color: var(--yellow); }
-
-    .finding-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 12px;
-      margin-bottom: 10px;
-      flex-wrap: wrap;
-    }
-
-    .finding-title { font-size: 1rem; font-weight: 700; }
-    .finding-cat {
-      font-size: 0.74rem;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      margin-bottom: 3px;
-    }
-
-    .finding-body p {
-      font-size: 0.9rem;
-      color: var(--text-secondary);
-      margin-bottom: 8px;
-    }
-
-    .finding-body strong { color: var(--text-primary); }
-
-    .code-block {
-      background: #050811;
-      border: 1px solid #1e293b;
-      border-radius: 8px;
-      padding: 12px 14px;
-      font-size: 0.8rem;
-      color: #a5f3fc;
-      overflow-x: auto;
-      margin-top: 10px;
-      white-space: pre;
-    }
-
-    /* Passed list */
-    .passed-card {
-      background: rgba(16, 185, 129, 0.06);
-      border: 1px solid rgba(16, 185, 129, 0.25);
-      border-radius: 12px;
-      padding: 18px 20px;
-    }
-
-    .passed-list {
-      list-style: none;
-      display: grid;
-      gap: 8px;
-      font-size: 0.88rem;
-      color: #d1fae5;
-    }
-
-    /* README Preview */
-    details.readme-preview {
-      margin-top: 22px;
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px 20px;
-    }
-
-    details.readme-preview summary {
-      cursor: pointer;
-      font-weight: 600;
-      color: #67e8f9;
-      font-size: 0.92rem;
-    }
-
-    .readme-raw {
-      margin-top: 14px;
-      background: #050811;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 16px;
-      font-size: 0.8rem;
-      color: #cbd5e1;
-      max-height: 420px;
-      overflow: auto;
-      white-space: pre-wrap;
-    }
-
-    /* Footer */
-    footer {
-      border-top: 1px solid var(--border);
-      background: rgba(6, 10, 19, 0.9);
-      padding: 24px 0;
-      margin-top: auto;
-    }
-
-    .footer-box {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      font-size: 0.83rem;
-      color: var(--text-secondary);
-    }
-
-    .footer-ethics {
-      background: rgba(6, 182, 212, 0.06);
-      border: 1px solid rgba(6, 182, 212, 0.22);
-      border-radius: 10px;
-      padding: 12px 16px;
-      color: #cbd5e1;
-    }
-
-    .footer-ethics strong { color: #67e8f9; }
-    .hidden { display: none !important; }
-  </style>
+  <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
   <header>
@@ -631,13 +38,21 @@
     </section>
 
     <div class="tabs">
-      <button class="tab-btn active" id="tabWeb" onclick="switchTab('web')">🌐 Veb-sayt / URL Tekshiruvi</button>
-      <button class="tab-btn" id="tabFile" onclick="switchTab('file')">📱 Mobil / Fayl Statik Tahlili</button>
+      <button type="button" class="tab-btn active" id="tabWeb">🌐 Veb-sayt / URL Tekshiruvi</button>
+      <button type="button" class="tab-btn" id="tabFile">📱 Mobil / Fayl Statik Tahlili</button>
     </div>
 
     <!-- Website Scanner Panel -->
     <section class="panel" id="panelWeb">
-      <form id="webScanForm" onsubmit="runWebScan(event)">
+      <div class="mode-row">
+        <span class="mode-label" id="modeLabel">Tekshiruv rejimi:</span>
+        <div class="mode-toggle" role="group" aria-label="Tekshiruv rejimi">
+          <button type="button" class="mode-btn active" id="modePassiveBtn" data-mode="passive">🛡️ Passiv</button>
+          <button type="button" class="mode-btn" id="modeActiveBtn" data-mode="active">🔐 Aktiv (egalik tasdiqlangan)</button>
+        </div>
+      </div>
+
+      <form id="webScanForm">
         <div class="input-row">
           <input
             type="text"
@@ -651,58 +66,96 @@
           </button>
         </div>
       </form>
+
+      <!-- Domain Ownership Verification Panel (Active Mode) -->
+      <div class="verify-box hidden" id="verifyBox">
+        <div class="verify-header">
+          <div>
+            <div class="verify-title" id="verifyTitle">🔐 Domen egaligini tasdiqlash (Aktiv rejim)</div>
+            <div class="verify-desc" id="verifyDesc">
+              Aktiv tekshiruvlar (ochiq fayllar, directory listing, CORS, OPTIONS, eski TLS) faqat egaligi tasdiqlangan domenlarda ishlaydi.
+            </div>
+          </div>
+          <div class="verify-actions-top">
+            <button type="button" class="btn-secondary" id="verifyStartBtn">🔑 Token olish</button>
+            <button type="button" class="btn-primary" id="verifyCheckBtn" disabled>✅ Tekshirish</button>
+          </div>
+        </div>
+
+        <div class="verify-status hidden" id="verifyStatus"></div>
+
+        <div class="verify-methods hidden" id="verifyMethods">
+          <div class="verify-method-card">
+            <div class="verify-method-head">
+              <strong id="verifyDnsTitle">1-usul: DNS TXT yozuvi</strong>
+              <button type="button" class="btn-copy-sm" id="copyDnsBtn">📋 Nusxalash</button>
+            </div>
+            <div class="verify-method-sub" id="verifyDnsHost">Host: — (Type: TXT)</div>
+            <code class="verify-code mono" id="verifyDnsValue">—</code>
+          </div>
+
+          <div class="verify-method-card">
+            <div class="verify-method-head">
+              <strong id="verifyFileTitle">2-usul: .well-known fayli</strong>
+              <button type="button" class="btn-copy-sm" id="copyFileBtn">📋 Nusxalash</button>
+            </div>
+            <div class="verify-method-sub mono" id="verifyFileUrl">URL: —</div>
+            <code class="verify-code mono" id="verifyFileContent">—</code>
+          </div>
+        </div>
+      </div>
+
       <div class="quick-chips">
         <span id="quickSampleLabel">Tezkor sinov:</span>
-        <button type="button" class="chip mono" onclick="fillDomain('example.com')">example.com</button>
-        <button type="button" class="chip mono" onclick="fillDomain('github.com')">github.com</button>
-        <button type="button" class="chip mono" onclick="fillDomain('aws.amazon.com')">aws.amazon.com</button>
+        <button type="button" class="chip mono" data-domain="example.com">example.com</button>
+        <button type="button" class="chip mono" data-domain="github.com">github.com</button>
+        <button type="button" class="chip mono" data-domain="aws.amazon.com">aws.amazon.com</button>
       </div>
     </section>
 
     <!-- Static File Scanner Panel -->
     <section class="panel hidden" id="panelFile">
-      <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+      <div class="dropzone" id="dropzone">
         <div class="dropzone-icon">📂</div>
         <div class="dropzone-title" id="dropTitle">Faylni bu yerga tashlang yoki tanlash uchun bosing</div>
         <div class="dropzone-sub" id="dropSub">
-          Qo'llab-quvvatlanadi: AndroidManifest.xml, package.json, .json, .txt, .env, .xml (maks. 20 MB)
+          Qo'llab-quvvatlanadi: AndroidManifest.xml, package.json, .json, .txt, .env, .xml, .yaml, .log (maks. 20 MB)
         </div>
         <input
           type="file"
           id="fileInput"
           class="hidden"
-          accept=".xml,.json,.txt,.env,.yaml,.yml,.conf,.ini,.properties"
-          onchange="handleFileSelect(this.files[0])"
+          accept=".xml,.json,.txt,.env,.yaml,.yml,.conf,.ini,.properties,.log,.cfg,.plist,.gradle"
         />
       </div>
       <div class="file-actions">
-        <div style="font-size: 0.88rem; color: var(--text-secondary);">
+        <div class="file-meta-text">
           <span id="selectedFileLabel">Tanlangan fayl:</span>
-          <strong class="mono" id="selectedFileName" style="color: #67e8f9;">—</strong>
+          <strong class="mono file-selected-name" id="selectedFileName">—</strong>
         </div>
-        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-          <button type="button" class="btn-secondary" onclick="runDemoManifestScan()" id="demoFileBtn">
+        <div class="file-btn-group">
+          <button type="button" class="btn-secondary" id="demoFileBtn">
             🧪 Namuna AndroidManifest sinovi
           </button>
-          <button type="button" class="btn-primary" id="fileScanBtn" onclick="runFileScan()" disabled>
+          <button type="button" class="btn-primary" id="fileScanBtn" disabled>
             🔎 Faylni tahlil qilish
           </button>
         </div>
       </div>
     </section>
 
-    <div class="alert-error" id="errorBox"></div>
+    <div class="alert-error hidden" id="errorBox"></div>
 
-    <div class="loading-box" id="loadingBox">
+    <div class="loading-box hidden" id="loadingBox">
       <div class="spinner"></div>
-      <div style="font-weight: 600;" id="loadingText">Passiv xavfsizlik diagnostikasi bajarilmoqda...</div>
-      <div style="font-size: 0.84rem; color: var(--text-muted); margin-top: 4px;" id="loadingSub">
+      <div class="loading-title" id="loadingText">Passiv xavfsizlik diagnostikasi bajarilmoqda...</div>
+      <div class="loading-sub" id="loadingSub">
         DNS, SSL/TLS, HTTP Security Headers va 80/443 portlar tekshirilmoqda
       </div>
     </div>
 
     <!-- Results Section -->
-    <section id="resultsSection">
+    <section id="resultsSection" class="hidden">
       <div class="summary-banner">
         <div class="score-circle" id="scoreCircle">
           <div class="score-num" id="scoreNum">0</div>
@@ -710,12 +163,12 @@
         </div>
         <div class="summary-meta">
           <h2 id="resTarget" class="mono">example.com</h2>
-          <div style="font-size: 0.82rem; color: var(--text-muted);" id="resTimestamp"></div>
+          <div class="res-timestamp" id="resTimestamp"></div>
           <div class="stat-pills" id="statPills"></div>
         </div>
         <div class="summary-actions">
-          <button class="btn-primary" onclick="downloadReadme()">⬇️ Download README.md</button>
-          <button class="btn-secondary" onclick="copyReadme()" id="copyBtn">📋 Markdown nusxalash</button>
+          <button type="button" class="btn-primary" id="downloadBtn">⬇️ Download README.md</button>
+          <button type="button" class="btn-secondary" id="copyBtn">📋 Markdown nusxalash</button>
         </div>
       </div>
 
@@ -743,360 +196,13 @@
         CloudSec Audit faqat <strong>xavfsiz va passiv diagnostika</strong> (agressiv port-skanerlash yoki ekspluatatsiyasiz) bajaradi hamda faqat <strong>o'z tizimlaringizni</strong> tekshirish uchun mo'ljallangan.
         <strong>v2 bosqich rejasida:</strong> bank va moliyaviy tizimlar uchun <strong>DNS TXT yozuvi orqali domen egaligini tasdiqlash</strong> mexanizmi joriy etiladi.
       </div>
-      <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; color: var(--text-muted);">
+      <div class="footer-meta">
         <span>CloudSec Audit MVP • FastAPI + Python + Render.com</span>
         <span>AWS Academy Cloud Foundations — Yakuniy Mustaqil Ish</span>
       </div>
     </div>
   </footer>
 
-  <script>
-    let currentReadme = "";
-    let currentTarget = "report";
-    let selectedFile = null;
-
-    const I18N = {
-      uz: {
-        subtitle: "Passiv Xavfsizlik va Tarmoq Diagnostikasi",
-        heroTitle: "Xavfsiz va Passiv CloudSec Diagnostika",
-        heroDesc: "Veb-saytingiz (DNS, SSL/TLS, HTTP Security Headers, 80/443 portlar) yoki mobil/konfiguratsiya fayllaringizni xavfsiz tekshiring va 1 tugma bilan tayyor <code>README.md</code> hisobotini yuklab oling.",
-        tabWeb: "🌐 Veb-sayt / URL Tekshiruvi",
-        tabFile: "📱 Mobil / Fayl Statik Tahlili",
-        webBtn: "🔍 Tekshirishni boshlash",
-        fileBtn: "🔎 Faylni tahlil qilish",
-        demoBtn: "🧪 Namuna AndroidManifest sinovi",
-        findingsHead: "🔍 Aniqlangan kamchiliklar va tuzatish yo'riqnomasi",
-        passedHead: "✅ Muvaffaqiyatli tekshiruvlar",
-        whyLabel: "Nima uchun xavfli?",
-        fixLabel: "Qanday tuzatish kerak?",
-        noIssues: "🎉 Ajoyib! Ushbu passiv tekshiruvda jiddiy kamchiliklar aniqlanmadi.",
-        sevHigh: "Yuqori",
-        sevMed: "O'rta",
-        sevLow: "Past",
-        passedLabel: "Muvaffaqiyatli",
-        copyBtn: "📋 Markdown nusxalash",
-        copied: "✅ Nusxalandi!",
-        previewSummary: "📄 Generatsiya qilingan README.md ko'rinishini ochish",
-      },
-      en: {
-        subtitle: "Passive Security & Network Diagnostics",
-        heroTitle: "Safe & Passive CloudSec Diagnostics",
-        heroDesc: "Safely audit your website (DNS, SSL/TLS, HTTP Security Headers, Ports 80/443) or mobile/config files and download a ready-to-use <code>README.md</code> remediation report in 1 click.",
-        tabWeb: "🌐 Website / URL Audit",
-        tabFile: "📱 Mobile / File Static Analysis",
-        webBtn: "🔍 Start Passive Scan",
-        fileBtn: "🔎 Analyze File",
-        demoBtn: "🧪 Try Sample AndroidManifest",
-        findingsHead: "🔍 Security Findings & Remediation Guide",
-        passedHead: "✅ Passed Security Controls",
-        whyLabel: "Why is it dangerous?",
-        fixLabel: "How to fix:",
-        noIssues: "🎉 Great job! No security issues were detected in this passive scan.",
-        sevHigh: "High",
-        sevMed: "Medium",
-        sevLow: "Low",
-        passedLabel: "Passed",
-        copyBtn: "📋 Copy Markdown",
-        copied: "✅ Copied!",
-        previewSummary: "📄 Preview generated README.md",
-      }
-    };
-
-    function getLang() {
-      return document.getElementById("langSelect").value || "uz";
-    }
-
-    document.getElementById("langSelect").addEventListener("change", () => {
-      const t = I18N[getLang()];
-      document.getElementById("subtitleText").textContent = t.subtitle;
-      document.getElementById("heroTitle").textContent = t.heroTitle;
-      document.getElementById("heroDesc").innerHTML = t.heroDesc;
-      document.getElementById("tabWeb").textContent = t.tabWeb;
-      document.getElementById("tabFile").textContent = t.tabFile;
-      document.getElementById("webScanBtn").textContent = t.webBtn;
-      document.getElementById("fileScanBtn").textContent = t.fileBtn;
-      document.getElementById("demoFileBtn").textContent = t.demoBtn;
-      document.getElementById("findingsHeading").textContent = t.findingsHead;
-      document.getElementById("passedHeading").textContent = t.passedHead;
-      document.getElementById("copyBtn").textContent = t.copyBtn;
-      document.getElementById("previewSummary").textContent = t.previewSummary;
-    });
-
-    function switchTab(tab) {
-      document.getElementById("tabWeb").classList.toggle("active", tab === "web");
-      document.getElementById("tabFile").classList.toggle("active", tab === "file");
-      document.getElementById("panelWeb").classList.toggle("hidden", tab !== "web");
-      document.getElementById("panelFile").classList.toggle("hidden", tab !== "file");
-      hideError();
-    }
-
-    function fillDomain(domain) {
-      document.getElementById("domainInput").value = domain;
-    }
-
-    function showError(msg) {
-      const box = document.getElementById("errorBox");
-      box.textContent = "⚠️ " + msg;
-      box.style.display = "block";
-    }
-
-    function hideError() {
-      document.getElementById("errorBox").style.display = "none";
-    }
-
-    function setLoading(isLoading, subtitle) {
-      document.getElementById("loadingBox").style.display = isLoading ? "block" : "none";
-      if (subtitle) document.getElementById("loadingSub").textContent = subtitle;
-      document.getElementById("webScanBtn").disabled = isLoading;
-      if (isLoading) document.getElementById("resultsSection").style.display = "none";
-    }
-
-    // Drag & drop support
-    const dropzone = document.getElementById("dropzone");
-    dropzone.addEventListener("dragover", (e) => {
-      e.preventDefault();
-      dropzone.classList.add("dragover");
-    });
-    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
-    dropzone.addEventListener("drop", (e) => {
-      e.preventDefault();
-      dropzone.classList.remove("dragover");
-      if (e.dataTransfer.files.length) handleFileSelect(e.dataTransfer.files[0]);
-    });
-
-    function handleFileSelect(file) {
-      if (!file) return;
-      selectedFile = file;
-      document.getElementById("selectedFileName").textContent = `${file.name} (${Math.ceil(file.size / 1024)} KB)`;
-      document.getElementById("fileScanBtn").disabled = false;
-      hideError();
-    }
-
-    async function runWebScan(e) {
-      e.preventDefault();
-      hideError();
-      const target = document.getElementById("domainInput").value.trim();
-      if (!target) return;
-
-      setLoading(true, "DNS (A, MX, SPF, DMARC), SSL/TLS, HTTP Headers va 80/443 portlar tekshirilmoqda...");
-      try {
-        const resp = await fetch("/api/scan-web", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ target, lang: getLang() }),
-        });
-        const data = await resp.json();
-        if (!resp.ok) throw new Error(data.detail || "Tekshiruvda xatolik yuz berdi.");
-        renderResults(data.result, data.readme_md);
-      } catch (err) {
-        showError(err.message);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    async function runFileScan() {
-      if (!selectedFile) return;
-      hideError();
-      setLoading(true, "Fayl statik xavfsizlik qoidalari bo'yicha tahlil qilinmoqda...");
-      const formData = new FormData();
-      formData.append("file", selectedFile);
-      formData.append("lang", getLang());
-      try {
-        const resp = await fetch("/api/scan-file", {
-          method: "POST",
-          body: formData,
-        });
-        const data = await resp.json();
-        if (!resp.ok) throw new Error(data.detail || "Fayl tahlilida xatolik yuz berdi.");
-        renderResults(data.result, data.readme_md);
-      } catch (err) {
-        showError(err.message);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    async function runDemoManifestScan() {
-      const sampleXml = `<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.demo.cloudsec">
-  <uses-permission android:name="android.permission.INTERNET" />
-  <uses-permission android:name="android.permission.READ_SMS" />
-  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-  <application
-      android:debuggable="true"
-      android:usesCleartextTraffic="true"
-      android:allowBackup="true">
-      <meta-data android:name="api_key" android:value="AKIAIOSFODNN7EXAMPLE" />
-  </application>
-</manifest>`;
-      const demoFile = new File([sampleXml], "AndroidManifest.xml", { type: "application/xml" });
-      handleFileSelect(demoFile);
-      await runFileScan();
-    }
-
-    function escapeHtml(str) {
-      return String(str ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
-    function renderResults(result, readmeMd) {
-      const lang = getLang();
-      const t = I18N[lang];
-      currentReadme = readmeMd;
-      currentTarget = result.target || "audit";
-
-      const { score, grade, counts } = result.summary;
-      document.getElementById("scoreNum").textContent = score;
-      document.getElementById("scoreGrade").textContent = `Grade ${grade}`;
-
-      const circle = document.getElementById("scoreCircle");
-      circle.style.borderColor = score >= 80 ? "#10b981" : score >= 55 ? "#f59e0b" : "#ef4444";
-
-      document.getElementById("resTarget").textContent = result.target;
-      document.getElementById("resTimestamp").textContent = `⏱️ ${result.timestamp}`;
-
-      document.getElementById("statPills").innerHTML = `
-        <span class="pill pill-high">🔴 ${t.sevHigh}: ${counts.high || 0}</span>
-        <span class="pill pill-med">🟠 ${t.sevMed}: ${counts.medium || 0}</span>
-        <span class="pill pill-low">🟡 ${t.sevLow}: ${counts.low || 0}</span>
-        <span class="pill pill-pass">✅ ${t.passedLabel}: ${(result.passed || []).length}</span>
-      `;
-
-      // Technical Details Grid
-      const techBox = document.getElementById("techDetailsContainer");
-      if (result.scan_type === "website") {
-        const d = result.details;
-        const headersRows = Object.entries(d.http.headers || {}).map(([k, v]) => `
-          <li>
-            <span class="kv-key mono" style="font-size:0.78rem">${escapeHtml(k)}</span>
-            <span class="kv-val">${v.present ? "✅" : "❌"}</span>
-          </li>
-        `).join("");
-
-        techBox.innerHTML = `
-          <div class="tech-grid">
-            <div class="tech-card">
-              <h3>🌐 DNS Yozuvlari</h3>
-              <ul class="kv-list">
-                <li><span class="kv-key">A (IP)</span><span class="kv-val mono">${escapeHtml((d.dns.a_records || []).slice(0,2).join(", ") || "—")}</span></li>
-                <li><span class="kv-key">MX</span><span class="kv-val">${(d.dns.mx_records || []).length > 0 ? "✅ " + d.dns.mx_records.length + " ta" : "—"}</span></li>
-                <li><span class="kv-key">SPF (TXT)</span><span class="kv-val">${d.dns.spf_present ? "✅ Mavjud" : "❌ Yo'q"}</span></li>
-                <li><span class="kv-key">DMARC</span><span class="kv-val">${d.dns.dmarc_present ? "✅ Mavjud" : "❌ Yo'q"}</span></li>
-              </ul>
-            </div>
-            <div class="tech-card">
-              <h3>🔒 SSL/TLS Sertifikat</h3>
-              <ul class="kv-list">
-                <li><span class="kv-key">HTTPS</span><span class="kv-val">${d.ssl.valid ? "✅ Yaroqli" : "❌ Muammo"}</span></li>
-                <li><span class="kv-key">Emitent</span><span class="kv-val">${escapeHtml(d.ssl.issuer || "—")}</span></li>
-                <li><span class="kv-key">Qolgan muddat</span><span class="kv-val">${d.ssl.days_remaining != null ? d.ssl.days_remaining + " kun" : "—"}</span></li>
-                <li><span class="kv-key">Protokol</span><span class="kv-val mono">${escapeHtml(d.ssl.protocol || "—")}</span></li>
-              </ul>
-            </div>
-            <div class="tech-card">
-              <h3>🔌 Asosiy Veb-Portlar</h3>
-              <ul class="kv-list">
-                <li><span class="kv-key">Port 80 (HTTP)</span><span class="kv-val">${d.ports["80"]?.open ? "🟢 Ochiq" : "⚪ Yopiq"}</span></li>
-                <li><span class="kv-key">Port 443 (HTTPS)</span><span class="kv-val">${d.ports["443"]?.open ? "🟢 Ochiq" : "⚪ Yopiq"}</span></li>
-                <li><span class="kv-key">HTTP → HTTPS</span><span class="kv-val">${d.http.http_to_https_redirect ? "✅ Yo'naltiradi" : "⚠️ Yo'q"}</span></li>
-                <li><span class="kv-key">HTTP Status</span><span class="kv-val mono">${escapeHtml(d.http.status_code || "—")}</span></li>
-              </ul>
-            </div>
-            <div class="tech-card">
-              <h3>🛡️ HTTP Security Headers</h3>
-              <ul class="kv-list">${headersRows || "<li><span class='kv-key'>Ma'lumot olinmadi</span></li>"}</ul>
-            </div>
-          </div>
-        `;
-      } else {
-        const m = result.details;
-        techBox.innerHTML = `
-          <div class="tech-grid">
-            <div class="tech-card">
-              <h3>📄 Fayl Ma'lumotlari</h3>
-              <ul class="kv-list">
-                <li><span class="kv-key">Fayl nomi</span><span class="kv-val mono">${escapeHtml(m.filename)}</span></li>
-                <li><span class="kv-key">Turi</span><span class="kv-val">${escapeHtml(m.detected_type)}</span></li>
-                <li><span class="kv-key">Hajmi</span><span class="kv-val">${m.size_bytes} bayt (${m.line_count} qator)</span></li>
-              </ul>
-            </div>
-          </div>
-        `;
-      }
-
-      // Findings Cards
-      const findingsEl = document.getElementById("findingsList");
-      const findings = result.findings || [];
-      if (!findings.length) {
-        findingsEl.innerHTML = `<div class="passed-card">${t.noIssues}</div>`;
-      } else {
-        findingsEl.innerHTML = findings.map((f) => {
-          const sev = f.severity || "low";
-          const sevText = sev === "high" ? `🔴 ${t.sevHigh}` : sev === "medium" ? `🟠 ${t.sevMed}` : `🟡 ${t.sevLow}`;
-          const pillCls = sev === "high" ? "pill-high" : sev === "medium" ? "pill-med" : "pill-low";
-          const title = lang === "en" ? f.title_en : f.title_uz;
-          const why = lang === "en" ? f.why_en : f.why_uz;
-          const fix = lang === "en" ? f.fix_en : f.fix_uz;
-          return `
-            <article class="finding-card sev-${sev}">
-              <div class="finding-head">
-                <div>
-                  <div class="finding-cat">${escapeHtml(f.category)}</div>
-                  <div class="finding-title">${escapeHtml(title)}</div>
-                </div>
-                <span class="pill ${pillCls}">${sevText}</span>
-              </div>
-              <div class="finding-body">
-                <p><strong>${t.whyLabel}</strong> ${escapeHtml(why)}</p>
-                <p><strong>${t.fixLabel}</strong> ${escapeHtml(fix)}</p>
-                ${f.fix_code ? `<pre class="code-block">${escapeHtml(f.fix_code)}</pre>` : ""}
-              </div>
-            </article>
-          `;
-        }).join("");
-      }
-
-      // Passed Checks
-      const passedEl = document.getElementById("passedList");
-      const passed = result.passed || [];
-      passedEl.innerHTML = passed.length
-        ? passed.map((p) => `<li>✅ ${escapeHtml(p[lang] || p.uz)}</li>`).join("")
-        : `<li>—</li>`;
-
-      document.getElementById("readmeRaw").textContent = readmeMd;
-      document.getElementById("resultsSection").style.display = "block";
-      document.getElementById("resultsSection").scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-
-    function downloadReadme() {
-      if (!currentReadme) return;
-      const blob = new Blob([currentReadme], { type: "text/markdown;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "README.md";
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }
-
-    async function copyReadme() {
-      if (!currentReadme) return;
-      try {
-        await navigator.clipboard.writeText(currentReadme);
-        const btn = document.getElementById("copyBtn");
-        const t = I18N[getLang()];
-        btn.textContent = t.copied;
-        setTimeout(() => { btn.textContent = t.copyBtn; }, 1800);
-      } catch {
-        showError("Clipboard-ga nusxalab bo'lmadi.");
-      }
-    }
-  </script>
+  <script src="/static/app.js" defer></script>
 </body>
 </html>
