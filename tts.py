@@ -10,6 +10,7 @@ import base64
 import hashlib
 import logging
 import os
+import time
 from collections import OrderedDict
 
 import requests
@@ -37,6 +38,9 @@ _SAY = {
 }
 
 _cache: "OrderedDict[str, bytes]" = OrderedDict()
+working_path = ""  # method that last produced audio
+last_path = ""
+last_ms = 0
 last_error = ""  # short, key-free description of the most recent Gemini failure (shown in /api/tts/status)
 
 
@@ -99,12 +103,21 @@ def synthesize(text: str, lang: str) -> bytes:
 
     style = _STYLE.get(lang, _STYLE["en"])
     errors = []
-    audio = _try_interactions(api_key, model, voice, text, style, errors)
-    if not audio:
-        for legacy in LEGACY_MODELS:
-            audio = _try_generate_content(api_key, legacy, voice, text, lang, errors)
-            if audio:
-                break
+    global working_path, last_path, last_ms
+    started = time.monotonic()
+    attempts = [("interactions", lambda: _try_interactions(api_key, model, voice, text, style, errors))]
+    for legacy in LEGACY_MODELS:
+        attempts.append((legacy, lambda m=legacy: _try_generate_content(api_key, m, voice, text, lang, errors)))
+    # Try the method that worked last time first, so a failing method doesn't cost a round trip every call.
+    attempts.sort(key=lambda a: 0 if a[0] == working_path else 1)
+    audio = b""
+    for name, attempt in attempts:
+        audio = attempt()
+        if audio:
+            working_path = name
+            break
+    last_path = working_path if audio else ""
+    last_ms = int((time.monotonic() - started) * 1000)
     global last_error
     if not audio:
         last_error = " | ".join(errors)[:600]

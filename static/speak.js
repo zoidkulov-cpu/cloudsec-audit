@@ -111,12 +111,8 @@
 
   function stopAudio() {
     token++;
-    if (pending) { pending.abort(); pending = null; }
-    if (audio) {
-      audio.pause();
-      if (audio.src && audio.src.indexOf("blob:") === 0) URL.revokeObjectURL(audio.src);
-      audio = null;
-    }
+    pending = null;
+    if (audio) { audio.pause(); audio = null; }
   }
 
   function isSpeaking() {
@@ -141,39 +137,79 @@
   }
 
   // Gemini voice (server /api/tts). Falls back to the browser voice on any error.
+  // To start quickly, the first sentence is requested on its own and plays while the rest is prepared.
+  var clipCache = {}; // "lang|text" -> Promise<blob URL>
+  var clipOrder = [];
+
+  function fetchClip(text, l) {
+    var key = l + "|" + text;
+    if (clipCache[key]) return clipCache[key];
+    var p = fetch("/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: text, lang: l }),
+    })
+      .then(function (r) {
+        if (!r.ok) throw new Error("tts " + r.status);
+        return r.blob();
+      })
+      .then(function (blob) { return URL.createObjectURL(blob); });
+    p.catch(function () { delete clipCache[key]; });
+    clipCache[key] = p;
+    clipOrder.push(key);
+    while (clipOrder.length > 40) {
+      var old = clipOrder.shift();
+      var oldP = clipCache[old];
+      delete clipCache[old];
+      if (oldP) oldP.then(function (u) { URL.revokeObjectURL(u); }, function () {});
+    }
+    return p;
+  }
+
+  function splitForSpeech(text) {
+    var parts = text.split(/([.!?…]\s+)/).reduce(function (acc, piece, idx) {
+      if (idx % 2) acc[acc.length - 1] += piece; else acc.push(piece);
+      return acc;
+    }, []).filter(function (p) { return p.trim(); });
+    var first = "";
+    var i = 0;
+    while (i < parts.length && (first.length < 30 || i === 0)) {
+      if (first.length + parts[i].length > 160 && first) break;
+      first += parts[i++];
+    }
+    var rest = parts.slice(i).join("").trim();
+    return rest ? [first.trim(), rest] : [first.trim()];
+  }
+
   function speakGemini(say, el) {
     var l = lang();
     var my = ++token;
     current = el || null;
     if (current) current.classList.add("speaking");
     showBar(true, "", true);
-    pending = typeof AbortController !== "undefined" ? new AbortController() : null;
-    fetch("/api/tts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: say, lang: l }),
-      signal: pending ? pending.signal : undefined,
-    })
-      .then(function (r) {
-        if (!r.ok) throw new Error("tts " + r.status);
-        return r.blob();
-      })
-      .then(function (blob) {
+    pending = true;
+    var chunks = splitForSpeech(say);
+    var clips = chunks.map(function (c) { return fetchClip(c, l); }); // all requested at once
+
+    function playAt(i) {
+      if (my !== token) return;
+      if (i >= clips.length) { pending = null; clearCurrent(); showBar(false); return; }
+      clips[i].then(function (url) {
         if (my !== token) return;
         pending = null;
-        audio = new Audio(URL.createObjectURL(blob));
-        audio.onended = audio.onerror = function () {
-          if (my === token) { clearCurrent(); showBar(false); }
-        };
+        audio = new Audio(url);
+        audio.onended = function () { if (my === token) playAt(i + 1); };
+        audio.onerror = function () { if (my === token) { clearCurrent(); showBar(false); } };
         showBar(true, "");
         return audio.play();
-      })
-      .catch(function (err) {
-        if (my !== token || (err && err.name === "AbortError")) return;
+      }).catch(function () {
+        if (my !== token) return;
         pending = null;
         clearCurrent();
-        speakBrowser(say, el);
+        speakBrowser(chunks.slice(i).join(" "), el);
       });
+    }
+    playAt(0);
   }
 
   function speakBrowser(say, el) {
