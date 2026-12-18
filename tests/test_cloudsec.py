@@ -291,3 +291,47 @@ def test_index_static_links_are_versioned():
     assert f'/static/style.css?v={main.STATIC_VERSION}"' in html
     assert f'/static/app.js?v={main.STATIC_VERSION}"' in html
     assert 'href="/static/style.css"' not in html
+
+
+def test_tts_disabled_without_key(monkeypatch):
+    fastapi_testclient = pytest.importorskip("fastapi.testclient")
+    import main
+
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    client = fastapi_testclient.TestClient(main.app)
+    assert client.get("/api/tts/status").json() == {"enabled": False}
+    assert client.post("/api/tts", json={"text": "Salom", "lang": "uz"}).status_code == 503
+
+
+def test_tts_returns_wav_from_gemini(monkeypatch):
+    fastapi_testclient = pytest.importorskip("fastapi.testclient")
+    import base64
+    import main
+    import tts
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    tts._cache.clear()
+    fake_pcm = b"\x00\x01" * 100
+    sent = {}
+
+    class FakeResp:
+        status_code = 200
+        text = ""
+
+        def json(self):
+            return {"steps": [{"type": "model_output", "content": [{"type": "audio", "data": base64.b64encode(fake_pcm).decode()}]}]}
+
+    def fake_post(url, json=None, headers=None, timeout=None):
+        sent["url"], sent["body"], sent["headers"] = url, json, headers
+        return FakeResp()
+
+    monkeypatch.setattr(tts.requests, "post", fake_post)
+    client = fastapi_testclient.TestClient(main.app)
+    assert client.get("/api/tts/status").json() == {"enabled": True}
+    r = client.post("/api/tts", json={"text": "Salom dunyo", "lang": "uz"})
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "audio/wav"
+    assert r.content.startswith(b"RIFF") and r.content.endswith(fake_pcm)
+    assert sent["headers"]["x-goog-api-key"] == "test-key"
+    assert sent["body"]["input"][0]["content"][0]["text"] == "Salom dunyo"
+    assert "media-src 'self' blob:" in r.headers["content-security-policy"]

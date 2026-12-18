@@ -1,18 +1,21 @@
-// Read finding sections aloud (Web Speech API), in the page's current language.
+// Read finding sections aloud in the page's current language: Gemini voice (/api/tts) when the server has a key, else the browser voice.
 // Click a finding's title, "why" / "how to fix" paragraph, evidence line or an explanation row:
 // that section is read aloud. The "Where is this?" button reads the whole explanation.
 // Clicking the section that is being read again stops it.
 (function () {
   "use strict";
-  if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
-
-  var synth = window.speechSynthesis;
+  var hasBrowserVoice = "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined";
+  var synth = hasBrowserVoice ? window.speechSynthesis : { cancel: function () {}, speak: function () {}, getVoices: function () { return []; }, speaking: false };
+  var gemini = false; // set from /api/tts/status
+  var audio = null;
+  var pending = null; // AbortController of a running Gemini request
+  var token = 0;
   var SPEAKABLE = ".finding-card .finding-title, .finding-card .finding-body > p, .finding-card .evidence-box, .finding-card .explain-row";
   var LOCALE = { uz: "uz-UZ", en: "en-US", ru: "ru-RU" };
   var T = {
-    uz: { speaking: "🔊 O'qilmoqda…", stop: "⏹ To'xtatish", hint: "Bosing — ovoz bilan o'qib beradi", noUz: "Brauzeringizda o'zbekcha ovoz yo'q, shuning uchun rus ovozida o'qilmoqda. Microsoft Edge'da o'zbekcha ovoz bor." },
-    en: { speaking: "🔊 Reading…", stop: "⏹ Stop", hint: "Click to hear it read aloud", noUz: "" },
-    ru: { speaking: "🔊 Читаю…", stop: "⏹ Стоп", hint: "Нажмите, чтобы прослушать", noUz: "" },
+    uz: { loading: "⏳ Ovoz tayyorlanmoqda…", speaking: "🔊 O'qilmoqda…", stop: "⏹ To'xtatish", hint: "Bosing — ovoz bilan o'qib beradi", noUz: "Brauzeringizda o'zbekcha ovoz yo'q, shuning uchun rus ovozida o'qilmoqda. Microsoft Edge'da o'zbekcha ovoz bor." },
+    en: { loading: "⏳ Preparing voice…", speaking: "🔊 Reading…", stop: "⏹ Stop", hint: "Click to hear it read aloud", noUz: "" },
+    ru: { loading: "⏳ Готовлю озвучку…", speaking: "🔊 Читаю…", stop: "⏹ Стоп", hint: "Нажмите, чтобы прослушать", noUz: "" },
   };
 
   var current = null; // element being read
@@ -90,10 +93,10 @@
     return bar;
   }
 
-  function showBar(on, noteText) {
+  function showBar(on, noteText, loading) {
     var b = ensureBar();
     var t = T[lang()];
-    b.querySelector(".speak-label").textContent = t.speaking;
+    b.querySelector(".speak-label").textContent = loading ? t.loading : t.speaking;
     b.querySelector(".speak-stop").textContent = t.stop;
     var n = b.querySelector(".speak-note");
     n.textContent = noteText || "";
@@ -106,18 +109,76 @@
     current = null;
   }
 
+  function stopAudio() {
+    token++;
+    if (pending) { pending.abort(); pending = null; }
+    if (audio) {
+      audio.pause();
+      if (audio.src && audio.src.indexOf("blob:") === 0) URL.revokeObjectURL(audio.src);
+      audio = null;
+    }
+  }
+
+  function isSpeaking() {
+    return !!(pending || (audio && !audio.paused) || synth.speaking);
+  }
+
   function stop() {
+    stopAudio();
     synth.cancel();
     clearCurrent();
     showBar(false);
   }
 
   function speak(text, el) {
+    stopAudio();
     synth.cancel();
     clearCurrent();
-    var l = lang();
     var say = clean(text);
     if (!say) return;
+    if (gemini) { speakGemini(say, el); return; }
+    speakBrowser(say, el);
+  }
+
+  // Gemini voice (server /api/tts). Falls back to the browser voice on any error.
+  function speakGemini(say, el) {
+    var l = lang();
+    var my = ++token;
+    current = el || null;
+    if (current) current.classList.add("speaking");
+    showBar(true, "", true);
+    pending = typeof AbortController !== "undefined" ? new AbortController() : null;
+    fetch("/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: say, lang: l }),
+      signal: pending ? pending.signal : undefined,
+    })
+      .then(function (r) {
+        if (!r.ok) throw new Error("tts " + r.status);
+        return r.blob();
+      })
+      .then(function (blob) {
+        if (my !== token) return;
+        pending = null;
+        audio = new Audio(URL.createObjectURL(blob));
+        audio.onended = audio.onerror = function () {
+          if (my === token) { clearCurrent(); showBar(false); }
+        };
+        showBar(true, "");
+        return audio.play();
+      })
+      .catch(function (err) {
+        if (my !== token || (err && err.name === "AbortError")) return;
+        pending = null;
+        clearCurrent();
+        speakBrowser(say, el);
+      });
+  }
+
+  function speakBrowser(say, el) {
+    if (!hasBrowserVoice) { showBar(false); return; }
+    var l = lang();
     var voice = voiceFor(l);
     var note = "";
     var u;
@@ -189,7 +250,7 @@
     if (window.getSelection && String(window.getSelection()).length > 0) return; // user is selecting text
     var el = e.target.closest(SPEAKABLE);
     if (!el) return;
-    if (el === current && synth.speaking) { stop(); return; }
+    if (el === current && isSpeaking()) { stop(); return; }
     var text = el.textContent;
     if (el.classList.contains("explain-row") && el.querySelector(".explain-evidence")) {
       text = panelText({ querySelectorAll: function () { return [el]; } });
@@ -204,4 +265,9 @@
   window.addEventListener("beforeunload", function () { synth.cancel(); });
   if (synth.onvoiceschanged !== undefined) synth.onvoiceschanged = function () {};
   synth.getVoices();
+
+  fetch("/api/tts/status")
+    .then(function (r) { return r.ok ? r.json() : { enabled: false }; })
+    .then(function (d) { gemini = !!(d && d.enabled); })
+    .catch(function () { gemini = false; });
 })();

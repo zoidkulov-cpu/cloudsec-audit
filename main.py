@@ -13,12 +13,13 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 
+import tts
 from report_generator import generate_readme_report
 from scanner import normalize_domain, scan_static_file, scan_website
 from verification import (
@@ -102,6 +103,7 @@ async def add_security_headers(request: Request, call_next):
         "style-src 'self' https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com; "
         "img-src 'self' data:; "
+        "media-src 'self' blob:; "
         "connect-src 'self'; "
         "frame-ancestors 'none'"
     )
@@ -316,6 +318,32 @@ async def api_scan_file(
         ) from exc
 
     return {"result": result, "readme_md": readme_md}
+
+
+class TTSRequest(BaseModel):
+    text: str
+    lang: Literal["uz", "en", "ru"] = "uz"
+
+
+@app.get("/api/tts/status")
+def api_tts_status() -> dict:
+    """Tell the page whether Gemini voice is configured (GEMINI_API_KEY set)."""
+    return {"enabled": tts.is_enabled()}
+
+
+@app.post("/api/tts")
+@limiter.limit("30/minute")
+def api_tts(request: Request, payload: TTSRequest) -> Response:
+    """Read a short text aloud with Gemini TTS and return WAV audio."""
+    if not tts.is_enabled():
+        raise HTTPException(status_code=503, detail="tts_disabled")
+    if len(payload.text) > 4000:
+        raise HTTPException(status_code=413, detail="text_too_long")
+    try:
+        audio = tts.synthesize(payload.text, payload.lang)
+    except tts.TTSError as exc:
+        raise HTTPException(status_code=502, detail="tts_failed") from exc
+    return Response(content=audio, media_type="audio/wav", headers={"Cache-Control": "private, max-age=3600"})
 
 
 @app.post("/api/download-readme")
