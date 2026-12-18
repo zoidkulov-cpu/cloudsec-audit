@@ -1,4 +1,4 @@
-// Theme and matrix toggles, language for static sections, score ring, scroll to results, scan history.
+// Theme toggle, matrix background for active mode, language for static sections, score ring, scroll to results, scan history.
 (function () {
   var root = document.documentElement;
   document.getElementById("themeToggle").addEventListener("click", function () {
@@ -32,17 +32,14 @@
       results.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   }).observe(results, { attributes: true, attributeFilter: ["class"] });
-  // Matrix background on/off (remembered).
-  document.getElementById("matrixToggle").addEventListener("click", function () {
-    var off = root.getAttribute("data-matrix") === "off";
-    if (off) {
-      root.removeAttribute("data-matrix");
-      localStorage.removeItem("cs-matrix");
-    } else {
-      root.setAttribute("data-matrix", "off");
-      localStorage.setItem("cs-matrix", "off");
-    }
-  });
+  // Matrix background follows the scan mode: passive = normal page, active = digital rain.
+  var activeBtn = document.getElementById("modeActiveBtn");
+  function syncMatrix() {
+    if (activeBtn.classList.contains("active")) root.setAttribute("data-matrix", "on");
+    else root.removeAttribute("data-matrix");
+  }
+  new MutationObserver(syncMatrix).observe(activeBtn, { attributes: true, attributeFilter: ["class"] });
+  syncMatrix();
 
   // Recent website scans, kept only in this browser (localStorage).
   var HISTORY_KEY = "cs-history";

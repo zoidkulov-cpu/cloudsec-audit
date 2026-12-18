@@ -1,8 +1,7 @@
-// Apply saved theme and background settings before first paint (kept external for the strict CSP).
-// Dark "matrix" theme is the default.
+// Apply saved or system theme before first paint (kept external for the strict CSP).
 (function () {
-  var root = document.documentElement;
   var saved = localStorage.getItem("cs-theme");
-  root.setAttribute("data-theme", saved === "light" ? "light" : "dark");
-  if (localStorage.getItem("cs-matrix") === "off") root.setAttribute("data-matrix", "off");
+  if (saved) document.documentElement.setAttribute("data-theme", saved);
+  else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches)
+    document.documentElement.setAttribute("data-theme", "dark");
 })();
