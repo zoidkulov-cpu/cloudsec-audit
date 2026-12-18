@@ -25,6 +25,12 @@
   }
 
   function resize() {
+    if (!isOn()) {
+      // Keep the canvas empty and zero-sized while it is not in use.
+      canvas.width = 0;
+      canvas.height = 0;
+      return;
+    }
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
     width = window.innerWidth;
     height = window.innerHeight;
@@ -77,6 +83,8 @@
 
   function update() {
     var want = isOn() && !document.hidden;
+    if (isOn() && canvas.width === 0) resize();
+    if (!isOn()) resize();
     if (want && reduceMotion) {
       for (var k = 0; k < 40; k++) frame(); // one still frame
       return;
