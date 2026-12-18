@@ -1,0 +1,207 @@
+// Read finding sections aloud (Web Speech API), in the page's current language.
+// Click a finding's title, "why" / "how to fix" paragraph, evidence line or an explanation row:
+// that section is read aloud. The "Where is this?" button reads the whole explanation.
+// Clicking the section that is being read again stops it.
+(function () {
+  "use strict";
+  if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
+
+  var synth = window.speechSynthesis;
+  var SPEAKABLE = ".finding-card .finding-title, .finding-card .finding-body > p, .finding-card .evidence-box, .finding-card .explain-row";
+  var LOCALE = { uz: "uz-UZ", en: "en-US", ru: "ru-RU" };
+  var T = {
+    uz: { speaking: "🔊 O'qilmoqda…", stop: "⏹ To'xtatish", hint: "Bosing — ovoz bilan o'qib beradi", noUz: "Brauzeringizda o'zbekcha ovoz yo'q, shuning uchun rus ovozida o'qilmoqda. Microsoft Edge'da o'zbekcha ovoz bor." },
+    en: { speaking: "🔊 Reading…", stop: "⏹ Stop", hint: "Click to hear it read aloud", noUz: "" },
+    ru: { speaking: "🔊 Читаю…", stop: "⏹ Стоп", hint: "Нажмите, чтобы прослушать", noUz: "" },
+  };
+
+  var current = null; // element being read
+  var bar = null;
+
+  function lang() {
+    var sel = document.getElementById("langSelect");
+    var v = sel ? sel.value : document.documentElement.lang;
+    return T[v] ? v : "uz";
+  }
+
+  function voiceFor(code) {
+    var voices = synth.getVoices() || [];
+    var match = function (v) { return String(v.lang || "").toLowerCase().replace("_", "-").indexOf(code) === 0; };
+    var list = voices.filter(match);
+    // Prefer natural/online voices when present.
+    list.sort(function (a, b) {
+      var na = /natural|online|google/i.test(a.name) ? 0 : 1;
+      var nb = /natural|online|google/i.test(b.name) ? 0 : 1;
+      return na - nb;
+    });
+    return list[0] || null;
+  }
+
+  // Uzbek Latin -> Cyrillic, so a Russian voice can read Uzbek when no Uzbek voice exists.
+  function uzToCyr(text) {
+    // Only plain Uzbek words are converted; technical tokens (HTTPS, AndroidManifest.xml, max-age=...) stay as they are.
+    return text.replace(/[A-Za-z'ʻ‘’`][A-Za-z0-9'ʻ‘’`]*(?:[._=\/-]+[A-Za-z0-9'ʻ‘’`]+)*/g, function (w) {
+      var plain = /^[A-Za-z'ʻ‘’`]+$/.test(w) && !/^[A-Z]{2,}$/.test(w) && !/[a-z][A-Z]/.test(w);
+      return plain ? uzWord(w) : w;
+    });
+  }
+
+  function uzWord(s) {
+    s = s.replace(/^e/, "э").replace(/^E/, "Э");
+    var pairs = [
+      [/o['ʻ‘’`]/gi, "у"], [/g['ʻ‘’`]/gi, "г"], [/sh/gi, "ш"], [/ch/gi, "ч"], [/ng/gi, "нг"],
+      [/yo/gi, "ё"], [/yu/gi, "ю"], [/ya/gi, "я"], [/ye/gi, "е"], [/ts/gi, "ц"],
+    ];
+    var out = s;
+    pairs.forEach(function (p) { out = out.replace(p[0], p[1]); });
+    var map = { a: "а", b: "б", d: "д", e: "е", f: "ф", g: "г", h: "х", i: "и", j: "ж", k: "к", l: "л", m: "м", n: "н", o: "о", p: "п", q: "к", r: "р", s: "с", t: "т", u: "у", v: "в", x: "х", y: "й", z: "з", c: "к", w: "в" };
+    return out.replace(/[a-z]/gi, function (ch) {
+      var low = ch.toLowerCase();
+      var r = map[low] || ch;
+      return ch === low ? r : r.toUpperCase();
+    }).replace(/['ʻ‘’`]/g, "");
+  }
+
+  function clean(text) {
+    return String(text || "")
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, " ")
+      .replace(/[`*_#→]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function ensureBar() {
+    if (bar) return bar;
+    bar = document.createElement("div");
+    bar.className = "speak-bar hidden";
+    bar.setAttribute("role", "status");
+    var label = document.createElement("span");
+    label.className = "speak-label";
+    var note = document.createElement("span");
+    note.className = "speak-note";
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "speak-stop";
+    btn.addEventListener("click", stop);
+    bar.appendChild(label);
+    bar.appendChild(note);
+    bar.appendChild(btn);
+    document.body.appendChild(bar);
+    return bar;
+  }
+
+  function showBar(on, noteText) {
+    var b = ensureBar();
+    var t = T[lang()];
+    b.querySelector(".speak-label").textContent = t.speaking;
+    b.querySelector(".speak-stop").textContent = t.stop;
+    var n = b.querySelector(".speak-note");
+    n.textContent = noteText || "";
+    n.classList.toggle("hidden", !noteText);
+    b.classList.toggle("hidden", !on);
+  }
+
+  function clearCurrent() {
+    if (current) current.classList.remove("speaking");
+    current = null;
+  }
+
+  function stop() {
+    synth.cancel();
+    clearCurrent();
+    showBar(false);
+  }
+
+  function speak(text, el) {
+    synth.cancel();
+    clearCurrent();
+    var l = lang();
+    var say = clean(text);
+    if (!say) return;
+    var voice = voiceFor(l);
+    var note = "";
+    var u;
+    if (l === "uz" && !voice) {
+      var ru = voiceFor("ru");
+      if (ru) {
+        u = new SpeechSynthesisUtterance(uzToCyr(say));
+        u.voice = ru;
+        u.lang = "ru-RU";
+      } else {
+        u = new SpeechSynthesisUtterance(say);
+        u.lang = LOCALE.uz;
+      }
+      note = T.uz.noUz;
+    } else {
+      u = new SpeechSynthesisUtterance(say);
+      u.lang = LOCALE[l];
+      if (voice) u.voice = voice;
+    }
+    u.rate = 0.95;
+    current = el || null;
+    if (current) current.classList.add("speaking");
+    u.onend = u.onerror = function () {
+      if (current === el) { clearCurrent(); showBar(false); }
+    };
+    showBar(true, note);
+    synth.speak(u);
+  }
+
+  function panelText(panel) {
+    var parts = [];
+    panel.querySelectorAll(".explain-row").forEach(function (row) {
+      if (row.querySelector(".explain-evidence")) {
+        var label = row.querySelector(".explain-label");
+        var txt = row.querySelector(".explain-text");
+        var clone = txt.cloneNode(true);
+        var ev = clone.querySelector(".explain-evidence");
+        if (ev) ev.remove();
+        parts.push((label ? label.textContent : "") + ". " + clone.textContent);
+      } else {
+        parts.push(row.textContent.replace(/\n/g, ". "));
+      }
+    });
+    return parts.join(". ");
+  }
+
+  // Hover hint on speakable sections.
+  document.addEventListener("mouseover", function (e) {
+    var el = e.target.closest ? e.target.closest(SPEAKABLE) : null;
+    if (el) el.title = T[lang()].hint;
+  });
+
+  // Runs after explain.js's own handler (this script loads later), so the panel is already filled.
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest) return;
+    var btn = e.target.closest(".explain-btn");
+    if (btn) {
+      var card = btn.closest(".finding-card");
+      var panel = card && card.querySelector(".explain-panel");
+      if (panel && !panel.classList.contains("hidden")) {
+        var title = card.querySelector(".finding-title");
+        speak((title ? title.textContent + ". " : "") + panelText(panel), panel);
+      } else {
+        stop();
+      }
+      return;
+    }
+    if (e.target.closest("pre, a, button, select, input")) return;
+    if (window.getSelection && String(window.getSelection()).length > 0) return; // user is selecting text
+    var el = e.target.closest(SPEAKABLE);
+    if (!el) return;
+    if (el === current && synth.speaking) { stop(); return; }
+    var text = el.textContent;
+    if (el.classList.contains("explain-row") && el.querySelector(".explain-evidence")) {
+      text = panelText({ querySelectorAll: function () { return [el]; } });
+    }
+    speak(text, el);
+  });
+
+  // Stop reading when the language changes or results are re-rendered.
+  document.addEventListener("change", function (e) {
+    if (e.target && e.target.id === "langSelect") stop();
+  });
+  window.addEventListener("beforeunload", function () { synth.cancel(); });
+  if (synth.onvoiceschanged !== undefined) synth.onvoiceschanged = function () {};
+  synth.getVoices();
+})();

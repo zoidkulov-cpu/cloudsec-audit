@@ -534,3 +534,38 @@ details.readme-preview summary:hover { color: var(--accent); }
 }
 .finding-card.explained { box-shadow: 0 0 0 1px var(--accent-ring); }
 .readme-note { margin: 0; padding: 10px 18px; font-size: 0.82rem; color: var(--amber); background: var(--amber-soft); }
+
+/* ===== Read aloud ===== */
+.finding-card .finding-title,
+.finding-card .finding-body > p,
+.finding-card .evidence-box,
+.finding-card .explain-row {
+  cursor: pointer;
+  border-radius: 8px;
+  transition: background 0.15s ease, box-shadow 0.15s ease;
+}
+.finding-card .finding-title:hover,
+.finding-card .finding-body > p:hover,
+.finding-card .explain-row:hover { background: var(--accent-soft); }
+.finding-card .finding-body > p:hover::after,
+.finding-card .finding-title:hover::after,
+.finding-card .explain-row:hover .explain-label::after { content: " 🔊"; font-size: 0.85em; }
+.finding-card .speaking,
+.finding-card .explain-panel.speaking {
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.speak-bar {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+  z-index: 60; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  max-width: min(92vw, 640px); padding: 10px 14px;
+  background: var(--surface, #fff); color: var(--text);
+  border: 1px solid var(--accent); border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18); font-size: 0.9rem;
+}
+.speak-label { font-weight: 700; }
+.speak-note { font-size: 0.78rem; color: var(--text-2); flex-basis: 100%; order: 3; }
+.speak-stop {
+  margin-left: auto; padding: 6px 12px; border-radius: 10px; cursor: pointer;
+  border: 1px solid var(--accent); background: var(--accent); color: #fff; font-weight: 700;
+}

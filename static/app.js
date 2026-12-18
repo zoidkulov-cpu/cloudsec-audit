@@ -71,7 +71,7 @@ const I18N = {
     daysLeft: "Qolgan muddat", days: "kun", protocol: "Protokol", open: "🟢 Ochiq", closed: "⚪ Yopiq",
     redirects: "✅ Yo'naltiradi", noRedirect: "⚠️ Yo'q", count: "ta", noData: "Ma'lumot olinmadi",
     fileName: "Fayl nomi", fileType: "Turi", fileSize: "Hajmi", bytes: "bayt", lines: "qator",
-    explainBtn: "📍 Bu qayerda? Batafsil",
+    explainBtn: "📍 Bu qayerda? Tinglash 🔊",
     readmeLangNote: "README.md tekshiruv vaqtida tanlangan tilda. Yangi tilda olish uchun qayta tekshiring.",
   },
   en: {
@@ -131,7 +131,7 @@ const I18N = {
     daysLeft: "Days left", days: "days", protocol: "Protocol", open: "🟢 Open", closed: "⚪ Closed",
     redirects: "✅ Redirects", noRedirect: "⚠️ No", count: "", noData: "No data",
     fileName: "File name", fileType: "Type", fileSize: "Size", bytes: "bytes", lines: "lines",
-    explainBtn: "📍 Where is this? Details",
+    explainBtn: "📍 Where is this? Listen 🔊",
     readmeLangNote: "README.md is in the language chosen at scan time. Scan again to get it in the new language.",
   },
   ru: {
@@ -191,7 +191,7 @@ const I18N = {
     daysLeft: "Осталось", days: "дн.", protocol: "Протокол", open: "🟢 Открыт", closed: "⚪ Закрыт",
     redirects: "✅ Перенаправляет", noRedirect: "⚠️ Нет", count: "шт.", noData: "Нет данных",
     fileName: "Имя файла", fileType: "Тип", fileSize: "Размер", bytes: "байт", lines: "строк",
-    explainBtn: "📍 Где это? Подробнее",
+    explainBtn: "📍 Где это? Слушать 🔊",
     readmeLangNote: "README.md составлен на языке, выбранном при проверке. Чтобы получить его на новом языке, проверьте ещё раз.",
   },
 };
