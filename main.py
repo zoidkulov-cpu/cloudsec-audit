@@ -5,8 +5,10 @@ AWS Academy Cloud Foundations Capstone Project.
 Safe, passive security & network diagnostics + automated README.md report generator.
 """
 
+import hashlib
 import logging
 import os
+import re
 from pathlib import Path
 from typing import Literal
 
@@ -132,7 +134,28 @@ async def serve_index() -> HTMLResponse:
     if not TEMPLATE_PATH.exists():
         logger.error("Template file missing: %s", TEMPLATE_PATH)
         raise HTTPException(status_code=500, detail="Ichki server xatoligi yuz berdi.")
-    return HTMLResponse(content=TEMPLATE_PATH.read_text(encoding="utf-8"))
+    html = TEMPLATE_PATH.read_text(encoding="utf-8")
+    return HTMLResponse(content=_with_asset_versions(html))
+
+
+def _static_version() -> str:
+    """Short hash of the static files, so every deploy gets new asset URLs."""
+    digest = hashlib.sha256()
+    for path in sorted(STATIC_DIR.glob("*")):
+        if path.is_file():
+            digest.update(path.name.encode())
+            digest.update(path.read_bytes())
+    return digest.hexdigest()[:10]
+
+
+STATIC_VERSION = _static_version()
+_ASSET_RE = re.compile(r'((?:href|src)="/static/[^"?]+\.(?:css|js))"')
+
+
+def _with_asset_versions(html: str) -> str:
+    """Append ?v=<hash> to /static CSS and JS links so browsers never mix an old
+    cached stylesheet or script with a new page."""
+    return _ASSET_RE.sub(rf'\1?v={STATIC_VERSION}"', html)
 
 
 @app.get("/health")

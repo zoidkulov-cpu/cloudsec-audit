@@ -279,3 +279,15 @@ class TestApiBackwardCompatibility:
         # /api/download-readme 1 MB cap
         r_big = client.post("/api/download-readme", json={"readme_md": "a" * (1024 * 1024 + 10)})
         assert r_big.status_code == 413
+
+
+def test_index_static_links_are_versioned():
+    """Static CSS/JS links carry ?v=<hash> so browsers drop stale cached copies."""
+    from fastapi.testclient import TestClient
+
+    import main
+
+    html = TestClient(main.app).get("/").text
+    assert f'/static/style.css?v={main.STATIC_VERSION}"' in html
+    assert f'/static/app.js?v={main.STATIC_VERSION}"' in html
+    assert 'href="/static/style.css"' not in html
