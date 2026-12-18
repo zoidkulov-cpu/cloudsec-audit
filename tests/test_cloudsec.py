@@ -267,6 +267,15 @@ class TestApiBackwardCompatibility:
         assert "result" in body and "readme_md" in body
         assert body["result"]["scan_type"] == "file"
 
+        # /api/scan-file rejects uploads over the size limit with 413
+        too_big = b"a" * (main.MAX_FILE_SIZE_BYTES + 1)
+        r_too_big = client.post(
+            "/api/scan-file",
+            files={"file": ("big.txt", too_big, "text/plain")},
+            data={"lang": "uz"},
+        )
+        assert r_too_big.status_code == 413
+
         # /api/download-readme 1 MB cap
         r_big = client.post("/api/download-readme", json={"readme_md": "a" * (1024 * 1024 + 10)})
         assert r_big.status_code == 413
