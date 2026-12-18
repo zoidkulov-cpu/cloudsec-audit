@@ -114,7 +114,7 @@ async def add_security_headers(request: Request, call_next):
 
 class WebScanRequest(BaseModel):
     target: str
-    lang: Literal["uz", "en"] = "uz"
+    lang: Literal["uz", "en", "ru"] = "uz"
     mode: Literal["passive", "active"] = "passive"
     verification: str | None = None
 
@@ -196,6 +196,10 @@ def api_verify_start(payload: VerifyDomainRequest) -> dict:
             f"Method 1 (DNS TXT): Add a TXT record on `{domain}` with value `{dns_value}`.\n"
             f"Method 2 (File): Host a file at `{file_url}` containing only `{token}`."
         ),
+        "instructions_ru": (
+            f"Способ 1 (DNS TXT): добавьте для `{domain}` TXT-запись со значением `{dns_value}`.\n"
+            f"Способ 2 (Файл): разместите по адресу `{file_url}` файл, содержащий только `{token}`."
+        ),
     }
 
 
@@ -226,6 +230,7 @@ def api_verify_check(payload: VerifyDomainRequest) -> dict:
         "method": None,
         "detail_uz": "Domen egaligi tasdiqlanmadi. DNS TXT yozuvi yoki /.well-known/cloudsec-verify.txt faylini tekshiring.",
         "detail_en": "Domain ownership could not be verified. Check your DNS TXT record or /.well-known/cloudsec-verify.txt file.",
+        "detail_ru": "Владение доменом не подтверждено. Проверьте TXT-запись DNS или файл /.well-known/cloudsec-verify.txt.",
     }
 
 
@@ -268,7 +273,7 @@ def api_scan_web(request: Request, payload: WebScanRequest) -> dict:
 async def api_scan_file(
     request: Request,
     file: UploadFile = File(...),
-    lang: Literal["uz", "en"] = Form("uz"),
+    lang: Literal["uz", "en", "ru"] = Form("uz"),
 ) -> dict:
     """Run safe static analysis on AndroidManifest.xml, package.json, .txt, .json, or config files."""
     filename = file.filename or "uploaded_file.txt"
