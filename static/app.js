@@ -6,6 +6,12 @@ let selectedFile = null;
 let currentMode = "passive";
 const verifiedTokens = {}; // domain -> signed verification proof
 let lastVerifyData = null;
+let lastResult = null; // kept so results can be redrawn when the language changes
+
+// Localized finding field (title_ru, why_en, ...), falling back to English, then Uzbek.
+function pick(obj, name, lang) {
+  return obj[`${name}_${lang}`] || obj[`${name}_en`] || obj[`${name}_uz`] || "";
+}
 
 const I18N = {
   uz: {
@@ -45,6 +51,28 @@ const I18N = {
     previewSummary: "📄 Generatsiya qilingan README.md ko'rinishini ochish",
     needVerify: "Aktiv rejim uchun avval yuqorida domen egaligini tasdiqlang.",
     verifiedOk: "✅ Domen egaligi tasdiqlandi! Endi Aktiv tekshiruvni boshlashingiz mumkin (24 soat amal qiladi).",
+    placeholder: "Masalan: example.com yoki https://github.com",
+    quickLabel: "Tezkor sinov:",
+    dropTitle: "Faylni bu yerga tashlang yoki tanlash uchun bosing",
+    dropSub: "Qo'llab-quvvatlanadi: AndroidManifest.xml, package.json, .json, .txt, .env, .xml, .yaml, .log (maks. 20 MB)",
+    selectedFile: "Tanlangan fayl:",
+    loadingTitle: "Passiv xavfsizlik diagnostikasi bajarilmoqda...",
+    loadPassive: "DNS (A, MX, SPF, DMARC, CAA), SSL/TLS, HTTP Headers, Cookie va HTML tekshirilmoqda...",
+    loadActive: "Passiv + Aktiv tekshiruvlar (Soft-404, ochiq fayllar, CORS, OPTIONS, TLS) bajarilmoqda...",
+    loadFile: "Fayl statik xavfsizlik qoidalari bo'yicha tahlil qilinmoqda...",
+    errNeedDomain: "Avval domen nomini kiriting (masalan: example.com).",
+    errToken: "Token olishda xatolik yuz berdi.",
+    errVerify: "Tasdiqlashda xatolik yuz berdi.",
+    errScan: "Tekshiruvda xatolik yuz berdi.",
+    errFile: "Fayl tahlilida xatolik yuz berdi.",
+    errClipboard: "Clipboard-ga nusxalab bo'lmadi.",
+    tDns: "🌐 DNS Yozuvlari", tSsl: "🔒 SSL/TLS Sertifikat", tPorts: "🔌 Asosiy Veb-Portlar", tFile: "📄 Fayl Ma'lumotlari",
+    present: "✅ Mavjud", absent: "❌ Yo'q", valid: "✅ Yaroqli", problem: "❌ Muammo", issuer: "Emitent",
+    daysLeft: "Qolgan muddat", days: "kun", protocol: "Protokol", open: "🟢 Ochiq", closed: "⚪ Yopiq",
+    redirects: "✅ Yo'naltiradi", noRedirect: "⚠️ Yo'q", count: "ta", noData: "Ma'lumot olinmadi",
+    fileName: "Fayl nomi", fileType: "Turi", fileSize: "Hajmi", bytes: "bayt", lines: "qator",
+    explainBtn: "📍 Bu qayerda? Batafsil",
+    readmeLangNote: "README.md tekshiruv vaqtida tanlangan tilda. Yangi tilda olish uchun qayta tekshiring.",
   },
   en: {
     subtitle: "Passive Security & Network Diagnostics",
@@ -83,6 +111,88 @@ const I18N = {
     previewSummary: "📄 Preview generated README.md",
     needVerify: "Please verify domain ownership above before starting an Active scan.",
     verifiedOk: "✅ Domain ownership verified! You can now run an Active scan (valid for 24 hours).",
+    placeholder: "e.g. example.com or https://github.com",
+    quickLabel: "Quick test:",
+    dropTitle: "Drop a file here or click to choose",
+    dropSub: "Supported: AndroidManifest.xml, package.json, .json, .txt, .env, .xml, .yaml, .log (max 20 MB)",
+    selectedFile: "Selected file:",
+    loadingTitle: "Running passive security diagnostics...",
+    loadPassive: "Checking DNS (A, MX, SPF, DMARC, CAA), SSL/TLS, HTTP headers, cookies and HTML...",
+    loadActive: "Running passive + active checks (Soft-404, exposed files, CORS, OPTIONS, TLS)...",
+    loadFile: "Analyzing the file against static security rules...",
+    errNeedDomain: "Enter a domain first (e.g. example.com).",
+    errToken: "Could not get a token.",
+    errVerify: "Verification failed.",
+    errScan: "The scan failed.",
+    errFile: "File analysis failed.",
+    errClipboard: "Could not copy to clipboard.",
+    tDns: "🌐 DNS Records", tSsl: "🔒 SSL/TLS Certificate", tPorts: "🔌 Main Web Ports", tFile: "📄 File Details",
+    present: "✅ Present", absent: "❌ Missing", valid: "✅ Valid", problem: "❌ Problem", issuer: "Issuer",
+    daysLeft: "Days left", days: "days", protocol: "Protocol", open: "🟢 Open", closed: "⚪ Closed",
+    redirects: "✅ Redirects", noRedirect: "⚠️ No", count: "", noData: "No data",
+    fileName: "File name", fileType: "Type", fileSize: "Size", bytes: "bytes", lines: "lines",
+    explainBtn: "📍 Where is this? Details",
+    readmeLangNote: "README.md is in the language chosen at scan time. Scan again to get it in the new language.",
+  },
+  ru: {
+    subtitle: "Пассивная диагностика безопасности и сети",
+    heroTitle: "Безопасная и пассивная диагностика CloudSec",
+    heroDesc:
+      "Безопасно проверьте свой сайт (DNS, SSL/TLS, HTTP Security Headers, порты 80/443) или мобильные/конфигурационные файлы и скачайте готовый отчёт <code>README.md</code> в 1 клик.",
+    tabWeb: "🌐 Проверка сайта / URL",
+    tabFile: "📱 Статический анализ файла",
+    modeLabel: "Режим проверки:",
+    modePassive: "🛡️ Пассивный",
+    modeActive: "🔐 Активный (владение подтверждено)",
+    verifyTitle: "🔐 Подтверждение владения доменом (активный режим)",
+    verifyDesc:
+      "Активные проверки (открытые файлы, листинг каталогов, CORS, OPTIONS, устаревший TLS) работают только на доменах с подтверждённым владением.",
+    verifyStartBtn: "🔑 Получить токен",
+    verifyCheckBtn: "✅ Проверить",
+    verifyDnsTitle: "Способ 1: TXT-запись DNS",
+    verifyFileTitle: "Способ 2: файл .well-known",
+    copySm: "📋 Копировать",
+    webBtn: "🔍 Начать проверку",
+    fileBtn: "🔎 Анализировать файл",
+    demoBtn: "🧪 Пример AndroidManifest",
+    findingsHead: "🔍 Найденные проблемы и инструкции по исправлению",
+    passedHead: "✅ Успешные проверки",
+    whyLabel: "Почему это опасно?",
+    fixLabel: "Как исправить?",
+    evidenceLabel: "Доказательство (Evidence):",
+    noIssues: "🎉 Отлично! Серьёзных проблем в этой проверке не обнаружено.",
+    sevHigh: "Высокий",
+    sevMed: "Средний",
+    sevLow: "Низкий",
+    sevInfo: "Инфо",
+    passedLabel: "Успешно",
+    copyBtn: "📋 Копировать Markdown",
+    copied: "✅ Скопировано!",
+    previewSummary: "📄 Показать сгенерированный README.md",
+    needVerify: "Для активного режима сначала подтвердите владение доменом выше.",
+    verifiedOk: "✅ Владение доменом подтверждено! Теперь можно запустить активную проверку (действует 24 часа).",
+    placeholder: "Например: example.com или https://github.com",
+    quickLabel: "Быстрый тест:",
+    dropTitle: "Перетащите файл сюда или нажмите, чтобы выбрать",
+    dropSub: "Поддерживаются: AndroidManifest.xml, package.json, .json, .txt, .env, .xml, .yaml, .log (макс. 20 МБ)",
+    selectedFile: "Выбранный файл:",
+    loadingTitle: "Выполняется пассивная диагностика безопасности...",
+    loadPassive: "Проверяются DNS (A, MX, SPF, DMARC, CAA), SSL/TLS, HTTP-заголовки, cookie и HTML...",
+    loadActive: "Выполняются пассивные и активные проверки (Soft-404, открытые файлы, CORS, OPTIONS, TLS)...",
+    loadFile: "Файл анализируется по статическим правилам безопасности...",
+    errNeedDomain: "Сначала введите домен (например: example.com).",
+    errToken: "Не удалось получить токен.",
+    errVerify: "Ошибка при подтверждении.",
+    errScan: "Ошибка при проверке.",
+    errFile: "Ошибка при анализе файла.",
+    errClipboard: "Не удалось скопировать в буфер обмена.",
+    tDns: "🌐 DNS-записи", tSsl: "🔒 SSL/TLS-сертификат", tPorts: "🔌 Основные веб-порты", tFile: "📄 Данные файла",
+    present: "✅ Есть", absent: "❌ Нет", valid: "✅ Действителен", problem: "❌ Проблема", issuer: "Издатель",
+    daysLeft: "Осталось", days: "дн.", protocol: "Протокол", open: "🟢 Открыт", closed: "⚪ Закрыт",
+    redirects: "✅ Перенаправляет", noRedirect: "⚠️ Нет", count: "шт.", noData: "Нет данных",
+    fileName: "Имя файла", fileType: "Тип", fileSize: "Размер", bytes: "байт", lines: "строк",
+    explainBtn: "📍 Где это? Подробнее",
+    readmeLangNote: "README.md составлен на языке, выбранном при проверке. Чтобы получить его на новом языке, проверьте ещё раз.",
   },
 };
 
@@ -115,6 +225,13 @@ function updateLanguageUI() {
   document.getElementById("passedHeading").textContent = t.passedHead;
   document.getElementById("copyBtn").textContent = t.copyBtn;
   document.getElementById("previewSummary").textContent = t.previewSummary;
+  document.getElementById("domainInput").placeholder = t.placeholder;
+  document.getElementById("quickSampleLabel").textContent = t.quickLabel;
+  document.getElementById("dropTitle").textContent = t.dropTitle;
+  document.getElementById("dropSub").textContent = t.dropSub;
+  document.getElementById("selectedFileLabel").textContent = t.selectedFile;
+  document.getElementById("loadingText").textContent = t.loadingTitle;
+  if (lastResult) renderResults(lastResult, currentReadme, { scroll: false, langChanged: true });
 }
 
 function switchTab(tab) {
@@ -177,7 +294,7 @@ async function startVerification() {
   hideError();
   const target = document.getElementById("domainInput").value.trim();
   if (!target) {
-    showError("Avval domen nomini kiriting (masalan: example.com).");
+    showError(I18N[getLang()].errNeedDomain);
     return;
   }
   try {
@@ -187,7 +304,7 @@ async function startVerification() {
       body: JSON.stringify({ target }),
     });
     const data = await resp.json();
-    if (!resp.ok) throw new Error(data.detail || "Token olishda xatolik yuz berdi.");
+    if (!resp.ok) throw new Error(data.detail || I18N[getLang()].errToken);
 
     lastVerifyData = data;
     document.getElementById("verifyDnsHost").textContent = `Host: ${data.dns_record.host} (Type: TXT)`;
@@ -215,13 +332,13 @@ async function checkVerification() {
       body: JSON.stringify({ target }),
     });
     const data = await resp.json();
-    if (!resp.ok) throw new Error(data.detail || "Tasdiqlashda xatolik yuz berdi.");
+    if (!resp.ok) throw new Error(data.detail || t.errVerify);
 
     if (data.verified && data.verification) {
       verifiedTokens[data.domain] = data.verification;
       showVerifyStatus(`${t.verifiedOk} (${data.method})`, true);
     } else {
-      showVerifyStatus(lang === "en" ? data.detail_en : data.detail_uz, false);
+      showVerifyStatus(pick(data, "detail", lang), false);
     }
   } catch (err) {
     showError(err.message);
@@ -241,10 +358,7 @@ async function runWebScan(e) {
     return;
   }
 
-  const loadMsg =
-    currentMode === "active"
-      ? "Passiv + Aktiv tekshiruvlar (Soft-404, ochiq fayllar, CORS, OPTIONS, TLS) bajarilmoqda..."
-      : "DNS (A, MX, SPF, DMARC, CAA), SSL/TLS, HTTP Headers, Cookie va HTML tekshirilmoqda...";
+  const loadMsg = currentMode === "active" ? I18N[getLang()].loadActive : I18N[getLang()].loadPassive;
 
   setLoading(true, loadMsg);
   try {
@@ -259,7 +373,7 @@ async function runWebScan(e) {
       }),
     });
     const data = await resp.json();
-    if (!resp.ok) throw new Error(data.detail || "Tekshiruvda xatolik yuz berdi.");
+    if (!resp.ok) throw new Error(data.detail || I18N[getLang()].errScan);
     renderResults(data.result, data.readme_md);
   } catch (err) {
     showError(err.message);
@@ -271,7 +385,7 @@ async function runWebScan(e) {
 async function runFileScan() {
   if (!selectedFile) return;
   hideError();
-  setLoading(true, "Fayl statik xavfsizlik qoidalari bo'yicha tahlil qilinmoqda...");
+  setLoading(true, I18N[getLang()].loadFile);
   const formData = new FormData();
   formData.append("file", selectedFile);
   formData.append("lang", getLang());
@@ -281,7 +395,7 @@ async function runFileScan() {
       body: formData,
     });
     const data = await resp.json();
-    if (!resp.ok) throw new Error(data.detail || "Fayl tahlilida xatolik yuz berdi.");
+    if (!resp.ok) throw new Error(data.detail || I18N[getLang()].errFile);
     renderResults(data.result, data.readme_md);
   } catch (err) {
     showError(err.message);
@@ -316,9 +430,11 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
-function renderResults(result, readmeMd) {
+function renderResults(result, readmeMd, opts) {
   const lang = getLang();
   const t = I18N[lang];
+  lastResult = result;
+  window.CloudSecLastResult = result; // read by explain.js
   currentReadme = readmeMd;
   currentTarget = result.target || "audit";
 
@@ -359,35 +475,35 @@ function renderResults(result, readmeMd) {
     techBox.innerHTML = `
       <div class="tech-grid">
         <div class="tech-card">
-          <h3>🌐 DNS Yozuvlari</h3>
+          <h3>${t.tDns}</h3>
           <ul class="kv-list">
             <li><span class="kv-key">A (IP)</span><span class="kv-val mono">${escapeHtml((d.dns.a_records || []).slice(0, 2).join(", ") || "—")}</span></li>
-            <li><span class="kv-key">MX</span><span class="kv-val">${(d.dns.mx_records || []).length > 0 ? "✅ " + d.dns.mx_records.length + " ta" : "—"}</span></li>
-            <li><span class="kv-key">SPF (TXT)</span><span class="kv-val">${d.dns.spf_present ? "✅ Mavjud" : "❌ Yo'q"}</span></li>
-            <li><span class="kv-key">DMARC</span><span class="kv-val">${d.dns.dmarc_present ? "✅ Mavjud" : "❌ Yo'q"}</span></li>
+            <li><span class="kv-key">MX</span><span class="kv-val">${(d.dns.mx_records || []).length > 0 ? "✅ " + d.dns.mx_records.length + " " + t.count : "—"}</span></li>
+            <li><span class="kv-key">SPF (TXT)</span><span class="kv-val">${d.dns.spf_present ? t.present : t.absent}</span></li>
+            <li><span class="kv-key">DMARC</span><span class="kv-val">${d.dns.dmarc_present ? t.present : t.absent}</span></li>
           </ul>
         </div>
         <div class="tech-card">
-          <h3>🔒 SSL/TLS Sertifikat</h3>
+          <h3>${t.tSsl}</h3>
           <ul class="kv-list">
-            <li><span class="kv-key">HTTPS</span><span class="kv-val">${d.ssl.valid ? "✅ Yaroqli" : "❌ Muammo"}</span></li>
-            <li><span class="kv-key">Emitent</span><span class="kv-val">${escapeHtml(d.ssl.issuer || "—")}</span></li>
-            <li><span class="kv-key">Qolgan muddat</span><span class="kv-val">${d.ssl.days_remaining != null ? d.ssl.days_remaining + " kun" : "—"}</span></li>
-            <li><span class="kv-key">Protokol</span><span class="kv-val mono">${escapeHtml(d.ssl.protocol || "—")}</span></li>
+            <li><span class="kv-key">HTTPS</span><span class="kv-val">${d.ssl.valid ? t.valid : t.problem}</span></li>
+            <li><span class="kv-key">${t.issuer}</span><span class="kv-val">${escapeHtml(d.ssl.issuer || "—")}</span></li>
+            <li><span class="kv-key">${t.daysLeft}</span><span class="kv-val">${d.ssl.days_remaining != null ? d.ssl.days_remaining + " " + t.days : "—"}</span></li>
+            <li><span class="kv-key">${t.protocol}</span><span class="kv-val mono">${escapeHtml(d.ssl.protocol || "—")}</span></li>
           </ul>
         </div>
         <div class="tech-card">
-          <h3>🔌 Asosiy Veb-Portlar</h3>
+          <h3>${t.tPorts}</h3>
           <ul class="kv-list">
-            <li><span class="kv-key">Port 80 (HTTP)</span><span class="kv-val">${d.ports["80"]?.open ? "🟢 Ochiq" : "⚪ Yopiq"}</span></li>
-            <li><span class="kv-key">Port 443 (HTTPS)</span><span class="kv-val">${d.ports["443"]?.open ? "🟢 Ochiq" : "⚪ Yopiq"}</span></li>
-            <li><span class="kv-key">HTTP → HTTPS</span><span class="kv-val">${d.http.http_to_https_redirect ? "✅ Yo'naltiradi" : "⚠️ Yo'q"}</span></li>
+            <li><span class="kv-key">Port 80 (HTTP)</span><span class="kv-val">${d.ports["80"]?.open ? t.open : t.closed}</span></li>
+            <li><span class="kv-key">Port 443 (HTTPS)</span><span class="kv-val">${d.ports["443"]?.open ? t.open : t.closed}</span></li>
+            <li><span class="kv-key">HTTP → HTTPS</span><span class="kv-val">${d.http.http_to_https_redirect ? t.redirects : t.noRedirect}</span></li>
             <li><span class="kv-key">HTTP Status</span><span class="kv-val mono">${escapeHtml(d.http.status_code || "—")}</span></li>
           </ul>
         </div>
         <div class="tech-card">
           <h3>🛡️ HTTP Security Headers</h3>
-          <ul class="kv-list">${headersRows || "<li><span class='kv-key'>Ma'lumot olinmadi</span></li>"}</ul>
+          <ul class="kv-list">${headersRows || `<li><span class='kv-key'>${t.noData}</span></li>`}</ul>
         </div>
       </div>
     `;
@@ -396,11 +512,11 @@ function renderResults(result, readmeMd) {
     techBox.innerHTML = `
       <div class="tech-grid">
         <div class="tech-card">
-          <h3>📄 Fayl Ma'lumotlari</h3>
+          <h3>${t.tFile}</h3>
           <ul class="kv-list">
-            <li><span class="kv-key">Fayl nomi</span><span class="kv-val mono">${escapeHtml(m.filename)}</span></li>
-            <li><span class="kv-key">Turi</span><span class="kv-val">${escapeHtml(m.detected_type)}</span></li>
-            <li><span class="kv-key">Hajmi</span><span class="kv-val">${m.size_bytes} bayt (${m.line_count} qator)</span></li>
+            <li><span class="kv-key">${t.fileName}</span><span class="kv-val mono">${escapeHtml(m.filename)}</span></li>
+            <li><span class="kv-key">${t.fileType}</span><span class="kv-val">${escapeHtml(m.detected_type)}</span></li>
+            <li><span class="kv-key">${t.fileSize}</span><span class="kv-val">${m.size_bytes} ${t.bytes} (${m.line_count} ${t.lines})</span></li>
           </ul>
         </div>
       </div>
@@ -413,7 +529,7 @@ function renderResults(result, readmeMd) {
     findingsEl.innerHTML = `<div class="passed-card">${t.noIssues}</div>`;
   } else {
     findingsEl.innerHTML = findings
-      .map((f) => {
+      .map((f, idx) => {
         const sev = f.severity || "low";
         const sevText =
           sev === "high"
@@ -425,18 +541,19 @@ function renderResults(result, readmeMd) {
                 : `🟡 ${t.sevLow}`;
         const pillCls =
           sev === "high" ? "pill-high" : sev === "medium" ? "pill-med" : sev === "info" ? "pill-info" : "pill-low";
-        const title = lang === "en" ? f.title_en : f.title_uz;
-        const why = lang === "en" ? f.why_en : f.why_uz;
-        const fix = lang === "en" ? f.fix_en : f.fix_uz;
+        const title = pick(f, "title", lang);
+        const why = pick(f, "why", lang);
+        const fix = pick(f, "fix", lang);
         const owaspHtml = f.owasp ? `<div class="owasp-badge">${escapeHtml(f.owasp)}</div>` : "";
         let evHtml = "";
         if (f.evidence) {
           const evReq = typeof f.evidence === "object" ? f.evidence.request || "" : "";
-          const evResp = typeof f.evidence === "object" ? f.evidence.response || "" : String(f.evidence);
+          let evResp = typeof f.evidence === "object" ? f.evidence.response || "" : String(f.evidence);
+          if (f.title_uz && evResp === String(f.title_uz).slice(0, 200)) evResp = pick(f, "title", lang);
           evHtml = `<div class="evidence-box mono"><strong>${t.evidenceLabel}</strong> ${escapeHtml(evReq)} → ${escapeHtml(evResp)}</div>`;
         }
         return `
-        <article class="finding-card sev-${sev}">
+        <article class="finding-card sev-${sev}" data-idx="${idx}">
           <div class="finding-head">
             <div>
               <div class="finding-cat">${escapeHtml(f.category)}</div>
@@ -450,6 +567,8 @@ function renderResults(result, readmeMd) {
             <p><strong>${t.whyLabel}</strong> ${escapeHtml(why)}</p>
             <p><strong>${t.fixLabel}</strong> ${escapeHtml(fix)}</p>
             ${f.fix_code ? `<pre class="code-block">${escapeHtml(f.fix_code)}</pre>` : ""}
+            <button type="button" class="explain-btn" aria-expanded="false">${t.explainBtn}</button>
+            <div class="explain-panel hidden"></div>
           </div>
         </article>
       `;
@@ -460,13 +579,18 @@ function renderResults(result, readmeMd) {
   const passedEl = document.getElementById("passedList");
   const passed = result.passed || [];
   passedEl.innerHTML = passed.length
-    ? passed.map((p) => `<li>✅ ${escapeHtml(p[lang] || p.uz)}</li>`).join("")
+    ? passed.map((p) => `<li>✅ ${escapeHtml(p[lang] || p.en || p.uz)}</li>`).join("")
     : `<li>—</li>`;
 
   document.getElementById("readmeRaw").textContent = readmeMd;
+  const note = document.getElementById("readmeLangNote");
+  if (note) {
+    note.textContent = t.readmeLangNote;
+    note.classList.toggle("hidden", !(opts && opts.langChanged));
+  }
   const resultsEl = document.getElementById("resultsSection");
   resultsEl.classList.remove("hidden");
-  resultsEl.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (!opts || opts.scroll !== false) resultsEl.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 function downloadReadme() {
@@ -491,7 +615,7 @@ async function copyText(text, btnEl, resetLabel) {
       btnEl.textContent = resetLabel;
     }, 1800);
   } catch {
-    showError("Clipboard-ga nusxalab bo'lmadi.");
+    showError(I18N[getLang()].errClipboard);
   }
 }
 

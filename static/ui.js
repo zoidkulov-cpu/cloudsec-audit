@@ -10,8 +10,8 @@
   function applyLang() {
     var lang = document.getElementById("langSelect").value || "uz";
     root.setAttribute("lang", lang);
-    document.querySelectorAll("[data-uz][data-en]").forEach(function (el) {
-      el.textContent = el.getAttribute("data-" + lang);
+    document.querySelectorAll("[data-uz][data-en][data-ru]").forEach(function (el) {
+      el.textContent = el.getAttribute("data-" + lang) || el.getAttribute("data-en");
     });
   }
   document.getElementById("langSelect").addEventListener("change", applyLang);

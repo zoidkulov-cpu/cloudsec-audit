@@ -86,10 +86,13 @@ def check_header_quality(headers: dict[str, Any]) -> tuple[list[dict[str, Any]],
                 },
                 "title_uz": f"HSTS max-age muddati juda qisqa ({m.group(1)} soniya)",
                 "title_en": f"HSTS max-age is too short ({m.group(1)} seconds)",
+                "title_ru": f"Слишком короткий HSTS max-age ({m.group(1)} секунд)",
                 "why_uz": "HSTS muddati 6 oydan (15552000 soniya) kam bo'lsa, brauzerlar HTTPS ni uzoq muddatga eslab qolmaydi.",
                 "why_en": "An HSTS max-age under 6 months (15552000s) weakens long-term HTTPS downgrade protection.",
+                "why_ru": "HSTS max-age меньше 6 месяцев (15552000 с) ослабляет долгосрочную защиту от понижения до HTTP.",
                 "fix_uz": "HSTS `max-age` qiymatini kamida `31536000` (1 yil) qilib o'rnating.",
                 "fix_en": "Increase HSTS `max-age` to at least `31536000` (1 year).",
+                "fix_ru": "Увеличьте HSTS `max-age` минимум до `31536000` (1 год).",
                 "fix_code": 'add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;',
             })
 
@@ -114,10 +117,13 @@ def check_header_quality(headers: dict[str, Any]) -> tuple[list[dict[str, Any]],
                 },
                 "title_uz": f"CSP tarkibida zaif direktivalar mavjud: {', '.join(weak_tokens)}",
                 "title_en": f"CSP contains weak directives: {', '.join(weak_tokens)}",
+                "title_ru": f"CSP содержит слабые директивы: {', '.join(weak_tokens)}",
                 "why_uz": "`'unsafe-inline'`, `'unsafe-eval'` yoki `*` direktivalari XSS hujumlariga qarshi CSP himoyasini sezilarli zaiflashtiradi.",
                 "why_en": "Using `'unsafe-inline'`, `'unsafe-eval'`, or `*` undermines CSP protection against XSS attacks.",
+                "why_ru": "`'unsafe-inline'`, `'unsafe-eval'` или `*` сводят на нет защиту CSP от XSS.",
                 "fix_uz": "Inline skript/stillarni alohida `.js`/`.css` fayllarga ko'chiring va CSP dan zaif direktivalarni olib tashlang.",
                 "fix_en": "Move inline scripts/styles to external files and remove unsafe directives from CSP.",
+                "fix_ru": "Вынесите встроенные скрипты/стили во внешние файлы и уберите небезопасные директивы из CSP.",
                 "fix_code": "Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self';",
             })
 
@@ -133,10 +139,13 @@ def check_header_quality(headers: dict[str, Any]) -> tuple[list[dict[str, Any]],
                 },
                 "title_uz": "CSP sarlavhasida `default-src` direktivasi yo'q",
                 "title_en": "CSP header is missing `default-src` fallback directive",
+                "title_ru": "В CSP нет резервной директивы `default-src`",
                 "why_uz": "`default-src` bo'lmasa, aniq ko'rsatilmagan resurs turlari cheklanmay qolishi mumkin.",
                 "why_en": "Without `default-src`, unspecified fetch directives have no secure fallback restriction.",
+                "why_ru": "Без `default-src` для неуказанных типов ресурсов нет безопасного ограничения по умолчанию.",
                 "fix_uz": "CSP boshiga `default-src 'self';` direktivasini qo'shing.",
                 "fix_en": "Add `default-src 'self';` to your Content-Security-Policy header.",
+                "fix_ru": "Добавьте `default-src 'self';` в заголовок Content-Security-Policy.",
                 "fix_code": "Content-Security-Policy: default-src 'self'; script-src 'self';",
             })
 
@@ -153,16 +162,20 @@ def check_header_quality(headers: dict[str, Any]) -> tuple[list[dict[str, Any]],
             },
             "title_uz": "Permissions-Policy sarlavhasi yetishmayapti",
             "title_en": "Missing Permissions-Policy header",
+            "title_ru": "Отсутствует заголовок Permissions-Policy",
             "why_uz": "Permissions-Policy brauzer funksiyalarini (kamera, mikrofon, geolokatsiya) ruxsatsiz ishlatilishidan cheklaydi.",
             "why_en": "Permissions-Policy restricts browser features (camera, mic, geolocation) from unauthorized scripts or iframes.",
+            "why_ru": "Permissions-Policy запрещает чужим скриптам и iframe доступ к функциям браузера (камера, микрофон, геолокация).",
             "fix_uz": "Keraksiz brauzer API larini o'chiruvchi `Permissions-Policy` sarlavhasini qo'shing.",
             "fix_en": "Add a `Permissions-Policy` header disabling unused browser features.",
+            "fix_ru": "Добавьте заголовок `Permissions-Policy`, отключающий неиспользуемые функции браузера.",
             "fix_code": 'add_header Permissions-Policy "geolocation=(), microphone=(), camera=()" always;',
         })
     else:
         passed.append({
             "uz": "`Permissions-Policy` sarlavhasi sozlangan.",
             "en": "`Permissions-Policy` header is configured.",
+            "ru": "Заголовок `Permissions-Policy` настроен.",
         })
 
     # Version disclosure (Server / X-Powered-By)
@@ -183,10 +196,13 @@ def check_header_quality(headers: dict[str, Any]) -> tuple[list[dict[str, Any]],
             },
             "title_uz": "Server yoki texnologiya versiyasi oshkor bo'lmoqda",
             "title_en": "Server or technology version disclosed in HTTP headers",
+            "title_ru": "В HTTP-заголовках раскрыта версия сервера или технологии",
             "why_uz": "Aniq dastur versiyasi (`Apache/2.4.x`, `PHP/7.x` va b.) tajovuzkorlarga ma'lum CVE zaifliklarini topishni osonlashtiradi.",
             "why_en": "Exposing exact software versions helps attackers target known CVEs for that release.",
+            "why_ru": "Точные версии ПО помогают атакующим подобрать известные уязвимости (CVE).",
             "fix_uz": "Nginx da `server_tokens off;`, Apache da `ServerTokens Prod`, PHP da `expose_php = Off` qilib sozlang.",
             "fix_en": "Hide version banners (`server_tokens off;` in Nginx, `ServerTokens Prod` in Apache).",
+            "fix_ru": "Скройте версии (`server_tokens off;` в Nginx, `ServerTokens Prod` в Apache).",
             "fix_code": "# Nginx:\nserver_tokens off;\n\n# Apache:\nServerTokens Prod\nServerSignature Off",
         })
 
@@ -235,16 +251,20 @@ def check_cookie_flags(response: requests.Response) -> tuple[list[dict[str, Any]
             },
             "title_uz": f"Cookie xavfsizlik bayroqlari yetishmayapti ({len(weak_cookies)} ta cookie)",
             "title_en": f"Missing security flags on cookies ({len(weak_cookies)} cookie(s))",
+            "title_ru": f"У cookie нет флагов безопасности (cookie: {len(weak_cookies)})",
             "why_uz": "`Secure`, `HttpOnly` yoki `SameSite` bayroqlari bo'lmagan cookie lar XSS, CSRF yoki shifrlanmagan tarmoq orqali o'g'irlanishi mumkin.",
             "why_en": "Cookies without `Secure`, `HttpOnly`, or `SameSite` are exposed to interception, XSS theft, or CSRF.",
+            "why_ru": "Cookie без `Secure`, `HttpOnly` или `SameSite` можно перехватить, украсть через XSS или использовать для CSRF.",
             "fix_uz": "Barcha sessiya cookie lariga `Secure; HttpOnly; SameSite=Lax` (yoki `Strict`) atributlarini qo'shing.",
             "fix_en": "Set `Secure; HttpOnly; SameSite=Lax` (or `Strict`) on all sensitive cookies.",
+            "fix_ru": "Установите `Secure; HttpOnly; SameSite=Lax` (или `Strict`) для всех важных cookie.",
             "fix_code": "# FastAPI / Starlette misoli:\nresponse.set_cookie('session_id', value, secure=True, httponly=True, samesite='lax')",
         })
     else:
         passed.append({
             "uz": "Barcha Set-Cookie sarlavhalarida Secure, HttpOnly va SameSite bayroqlari mavjud.",
             "en": "All Set-Cookie headers include Secure, HttpOnly, and SameSite flags.",
+            "ru": "Все заголовки Set-Cookie содержат флаги Secure, HttpOnly и SameSite.",
         })
 
     return findings, passed
@@ -280,16 +300,20 @@ def check_dns_caa_and_dnssec(domain: str) -> tuple[list[dict[str, Any]], list[di
             },
             "title_uz": "DNS CAA yozuvi topilmadi",
             "title_en": "Missing DNS CAA record",
+            "title_ru": "Отсутствует DNS-запись CAA",
             "why_uz": "CAA yozuvi qaysi sertifikat markazlari (CA) sizning domeningiz uchun SSL sertifikat berishga haqli ekanini cheklaydi.",
             "why_en": "CAA records restrict which Certificate Authorities (CAs) are allowed to issue SSL certificates for your domain.",
+            "why_ru": "Запись CAA ограничивает, какие центры сертификации (CA) могут выпускать SSL-сертификаты для домена.",
             "fix_uz": "DNS panelida (masalan AWS Route 53) ruxsat etilgan CA uchun CAA yozuvini qo'shing.",
             "fix_en": "Add a DNS CAA record specifying your trusted Certificate Authority.",
+            "fix_ru": "Добавьте DNS-запись CAA с вашим доверенным центром сертификации.",
             "fix_code": f'{domain}.  IN  CAA  0 issue "letsencrypt.org"',
         })
     else:
         passed.append({
             "uz": "DNS CAA yozuvi sozlangan.",
             "en": "DNS CAA record is configured.",
+            "ru": "DNS-запись CAA настроена.",
         })
 
     # DNSSEC (DNSKEY)
@@ -313,16 +337,20 @@ def check_dns_caa_and_dnssec(domain: str) -> tuple[list[dict[str, Any]], list[di
             },
             "title_uz": "DNSSEC (DNSKEY) yoqilmagan",
             "title_en": "DNSSEC (DNSKEY) is not enabled",
+            "title_ru": "DNSSEC (DNSKEY) не включён",
             "why_uz": "DNSSEC DNS javoblarini kriptografik imzolab, DNS spoofing/cache poisoning hujumlarining oldini oladi.",
             "why_en": "DNSSEC cryptographically signs DNS records to prevent DNS spoofing and cache poisoning.",
+            "why_ru": "DNSSEC подписывает DNS-записи и защищает от подмены DNS и отравления кэша.",
             "fix_uz": "Domen registratori va DNS provayderingizda (Route 53 / Cloudflare) DNSSEC ni yoqing.",
             "fix_en": "Enable DNSSEC in your DNS provider and add the DS record at your registrar.",
+            "fix_ru": "Включите DNSSEC у DNS-провайдера и добавьте DS-запись у регистратора.",
             "fix_code": "# AWS Route 53 -> Hosted Zone -> DNSSEC signing -> Enable DNSSEC signing",
         })
     else:
         passed.append({
             "uz": "DNSSEC (DNSKEY) faol.",
             "en": "DNSSEC (DNSKEY) is enabled.",
+            "ru": "DNSSEC (DNSKEY) включён.",
         })
 
     return findings, passed
@@ -338,6 +366,7 @@ def check_security_txt(domain: str) -> tuple[list[dict[str, Any]], list[dict[str
             passed.append({
                 "uz": "`/.well-known/security.txt` mavjud.",
                 "en": "`/.well-known/security.txt` is present.",
+                "ru": "Файл `/.well-known/security.txt` присутствует.",
             })
             return findings, passed
         status_note = f"HTTP {resp.status_code}"
@@ -355,10 +384,13 @@ def check_security_txt(domain: str) -> tuple[list[dict[str, Any]], list[dict[str
         },
         "title_uz": "`/.well-known/security.txt` fayli topilmadi",
         "title_en": "Missing `/.well-known/security.txt` file",
+        "title_ru": "Отсутствует файл `/.well-known/security.txt`",
         "why_uz": "RFC 9116 standarti bo'yicha `security.txt` xavfsizlik tadqiqotchilariga topilgan zaifliklarni qaysi manzilga xabar berishni ko'rsatadi.",
         "why_en": "RFC 9116 `security.txt` helps security researchers responsibly report vulnerabilities to your team.",
+        "why_ru": "Файл `security.txt` (RFC 9116) помогает исследователям ответственно сообщать вам об уязвимостях.",
         "fix_uz": "`/.well-known/security.txt` faylini yarating va aloqa emailini kiriting.",
         "fix_en": "Publish `/.well-known/security.txt` with your security contact and expiry date.",
+        "fix_ru": "Опубликуйте `/.well-known/security.txt` с контактом по безопасности и сроком действия.",
         "fix_code": "Contact: mailto:security@example.com\nExpires: 2027-12-31T23:59:00.000Z",
     })
     return findings, passed
@@ -386,10 +418,13 @@ def check_html_passive(url_checked: str | None, html_body: str) -> tuple[list[di
                 },
                 "title_uz": f"HTTPS sahifada shifrlanmagan HTTP resurs (Mixed Content) topildi ({len(mixed_matches)} ta)",
                 "title_en": f"Mixed content (`src=\"http://...\"`) detected on HTTPS page ({len(mixed_matches)})",
+                "title_ru": f"Смешанный контент (`src=\"http://...\"`) на HTTPS-странице ({len(mixed_matches)})",
                 "why_uz": "HTTPS sahifa ichidan `http://` skript yoki media yuklanishi MITM hujumlariga va brauzer bloklashiga olib keladi.",
                 "why_en": "Loading `http://` resources inside an HTTPS page exposes users to MITM tampering and browser blocks.",
+                "why_ru": "Загрузка `http://` ресурсов на HTTPS-странице открывает подмену (MITM) и блокировку браузером.",
                 "fix_uz": "HTML dagi barcha `http://` `src` havolalarini `https://` ga o'zgartiring.",
                 "fix_en": "Change all `http://` asset URLs in HTML to `https://`.",
+                "fix_ru": "Замените все `http://` адреса ресурсов в HTML на `https://`.",
                 "fix_code": f'<!-- O\'zgartiring: -->\n<script src="{mixed_matches[0].replace("http://", "https://", 1)}"></script>',
             })
 
@@ -438,10 +473,13 @@ def check_html_passive(url_checked: str | None, html_body: str) -> tuple[list[di
                 },
                 "title_uz": f"Eskirgan {display_name} kutubxonasi aniqlandi (v{ver_str})",
                 "title_en": f"Outdated {display_name} library detected (v{ver_str})",
+                "title_ru": f"Обнаружена устаревшая библиотека {display_name} (v{ver_str})",
                 "why_uz": f"{display_name} v{ver_str} versiyasida ma'lum XSS zaifliklari mavjud ({cve_ref}).",
                 "why_en": f"{display_name} v{ver_str} is affected by known XSS vulnerabilities ({cve_ref}).",
+                "why_ru": f"{display_name} v{ver_str} содержит известные XSS-уязвимости ({cve_ref}).",
                 "fix_uz": f"{display_name} kutubxonasini {recommended} versiyasiga yangilang.",
                 "fix_en": f"Upgrade {display_name} to {recommended}.",
+                "fix_ru": f"Обновите {display_name} до {recommended}.",
                 "fix_code": f"# {display_name} ni yangilang -> {recommended}",
             })
 
@@ -605,10 +643,13 @@ def check_exposed_files(
                 "evidence": {"request": f"GET {path}", "response": evidence_body},
                 "title_uz": f"Ochiq qolgan maxfiy fayl aniqlandi: `{path}`",
                 "title_en": f"Exposed sensitive file detected: `{path}`",
+                "title_ru": f"Обнаружен открытый конфиденциальный файл: `{path}`",
                 "why_uz": f"`{path}` faylining internetdan ochiq bo'lishi manba kodi, parollar yoki ichki konfiguratsiya sizib chiqishiga olib keladi.",
                 "why_en": f"Public exposure of `{path}` can leak source code, credentials, or internal server configuration.",
+                "why_ru": f"Открытый доступ к `{path}` может раскрыть исходный код, пароли или конфигурацию сервера.",
                 "fix_uz": f"`{path}` faylini veb-ildizdan (webroot) olib tashlang va Nginx/Apache da yashirin/zaxira fayllarga kirishni bloklang.",
                 "fix_en": f"Remove `{path}` from the webroot and deny access to dotfiles/backups in your web server.",
+                "fix_ru": f"Удалите `{path}` из корня сайта и запретите доступ к скрытым файлам и бэкапам на веб-сервере.",
                 "fix_code": "# Nginx:\nlocation ~ /\\.(git|env|DS_Store) { deny all; return 404; }\nlocation ~* \\.(bak|sql|zip)$ { deny all; return 404; }",
             })
 
@@ -631,10 +672,13 @@ def check_exposed_files(
                 },
                 "title_uz": f"Ochiq zaxira/bazaviy fayl aniqlandi: `{path}`",
                 "title_en": f"Exposed backup/database file detected: `{path}`",
+                "title_ru": f"Обнаружен открытый файл бэкапа/базы данных: `{path}`",
                 "why_uz": f"`{path}` kabi arxiv yoki SQL fayllar butun ma'lumotlar bazasi va maxfiy ma'lumotlarni oshkor qilishi mumkin.",
                 "why_en": f"Publicly downloadable `{path}` files may expose full database dumps or application source.",
+                "why_ru": f"Публично доступный `{path}` может раскрыть полный дамп базы данных или исходники приложения.",
                 "fix_uz": "Zaxira fayllarni veb-serverdan o'chiring va faqat xavfsiz xotirada (masalan, maxfiy AWS S3 bucket) saqlang.",
                 "fix_en": "Remove backup files from public web directories and store them in private storage (e.g., private S3).",
+                "fix_ru": "Уберите бэкапы из публичных папок и храните их в приватном хранилище (например, приватный S3).",
                 "fix_code": "# Nginx:\nlocation ~* \\.(zip|sql|bak)$ { deny all; return 404; }",
             })
 
@@ -642,6 +686,7 @@ def check_exposed_files(
         passed.append({
             "uz": "Ochiq `.git`, `.env`, `phpinfo.php`, `server-status` va zaxira fayllar topilmadi.",
             "en": "No exposed `.git`, `.env`, `phpinfo.php`, `server-status`, or backup files detected.",
+            "ru": "Открытых файлов `.git`, `.env`, `phpinfo.php`, `server-status` или бэкапов не обнаружено.",
         })
     return findings, passed
 
@@ -671,10 +716,13 @@ def check_directory_listing(
                 },
                 "title_uz": f"Katalog ro'yxati ochiq (Directory Listing): `{path}`",
                 "title_en": f"Directory listing enabled on `{path}`",
+                "title_ru": f"Включён листинг каталога `{path}`",
                 "why_uz": "Katalog ro'yxati ochiq bo'lsa, tashrif buyuruvchilar ichidagi barcha fayllar ro'yxatini ko'rishi va yuklab olishi mumkin.",
                 "why_en": "Open directory listings expose internal filenames and assets to unauthorized enumeration.",
+                "why_ru": "Открытый листинг каталога раскрывает внутренние имена файлов для перебора.",
                 "fix_uz": "Nginx da `autoindex off;`, Apache da `Options -Indexes` qilib katalog ro'yxatini o'chiring.",
                 "fix_en": "Disable directory indexing (`autoindex off;` in Nginx or `Options -Indexes` in Apache).",
+                "fix_ru": "Отключите индексацию каталогов (`autoindex off;` в Nginx или `Options -Indexes` в Apache).",
                 "fix_code": "# Nginx:\nautoindex off;\n\n# Apache (.htaccess):\nOptions -Indexes",
             })
 
@@ -682,6 +730,7 @@ def check_directory_listing(
         passed.append({
             "uz": "Tekshirilgan kataloglarda (`/images/`, `/uploads/`, `/assets/`, `/static/`) ochiq Directory Listing topilmadi.",
             "en": "No open directory listing found on `/images/`, `/uploads/`, `/assets/`, or `/static/`.",
+            "ru": "Открытого листинга каталогов в `/images/`, `/uploads/`, `/assets/` или `/static/` не найдено.",
         })
     return findings, passed
 
@@ -708,10 +757,13 @@ def check_cors(domain: str, budget: ActiveRequestBudget) -> tuple[list[dict[str,
             "evidence": {"request": f"GET / (Origin: {CORS_TEST_ORIGIN})", "response": ev_resp},
             "title_uz": "Xavfli CORS: begona Origin aks ettirilmoqda va Credentials ruxsat etilgan",
             "title_en": "Dangerous CORS: arbitrary Origin reflected with Allow-Credentials=true",
+            "title_ru": "Опасный CORS: отражается любой Origin при Allow-Credentials=true",
             "why_uz": "Har qanday tashqi sayt foydalanuvchi cookie/sessiyasi bilan API ga murojaat qilib shaxsiy ma'lumotlarni o'g'irlashi mumkin.",
             "why_en": "Any malicious website can make authenticated cross-origin requests and read sensitive user data.",
+            "why_ru": "Любой вредоносный сайт может делать запросы от имени пользователя и читать его данные.",
             "fix_uz": "CORS da faqat ishonchli domenlarning aniq oq ro'yxatini (allowlist) belgilang.",
             "fix_en": "Restrict `Access-Control-Allow-Origin` to an explicit allowlist of trusted origins.",
+            "fix_ru": "Ограничьте `Access-Control-Allow-Origin` явным списком доверенных источников.",
             "fix_code": '# FastAPI CORSMiddleware:\nallow_origins=["https://sizning-domeningiz.uz"],\nallow_credentials=True',
         })
     elif acao == "*" and acac == "true":
@@ -723,10 +775,13 @@ def check_cors(domain: str, budget: ActiveRequestBudget) -> tuple[list[dict[str,
             "evidence": {"request": f"GET / (Origin: {CORS_TEST_ORIGIN})", "response": ev_resp},
             "title_uz": "Xavfli CORS: `*` va `Access-Control-Allow-Credentials: true` birga ishlatilgan",
             "title_en": "Dangerous CORS: wildcard `*` combined with `Allow-Credentials: true`",
+            "title_ru": "Опасный CORS: `*` вместе с `Allow-Credentials: true`",
             "why_uz": "Wildcard origin va credentials birgalikda noto'g'ri va xavfli konfiguratsiya hisoblanadi.",
             "why_en": "Combining wildcard origin with credentials indicates a misconfigured cross-origin trust policy.",
+            "why_ru": "Сочетание любого источника с учётными данными означает неверную политику доверия.",
             "fix_uz": "Wildcard `*` o'rniga aniq ishonchli origin larni ko'rsating.",
             "fix_en": "Replace `*` with explicit trusted origins when credentials are enabled.",
+            "fix_ru": "Замените `*` явными доверенными источниками, если включены учётные данные.",
             "fix_code": 'allow_origins=["https://sizning-domeningiz.uz"]',
         })
     elif acao == CORS_TEST_ORIGIN:
@@ -738,16 +793,20 @@ def check_cors(domain: str, budget: ActiveRequestBudget) -> tuple[list[dict[str,
             "evidence": {"request": f"GET / (Origin: {CORS_TEST_ORIGIN})", "response": ev_resp},
             "title_uz": "CORS begona Origin ni avtomatik aks ettirmoqda",
             "title_en": "CORS reflects arbitrary untrusted Origin",
+            "title_ru": "CORS отражает любой недоверенный Origin",
             "why_uz": "Begona origin larni tekshirmasdan aks ettirish ma'lumotlar sizib chiqishi xavfini oshiradi.",
             "why_en": "Reflecting arbitrary origins without validation weakens cross-origin isolation.",
+            "why_ru": "Отражение любых источников без проверки ослабляет изоляцию между сайтами.",
             "fix_uz": "Origin sarlavhasini faqat ruxsat etilgan domenlar ro'yxati bilan solishtiring.",
             "fix_en": "Validate the `Origin` header against an explicit allowlist.",
+            "fix_ru": "Проверяйте заголовок `Origin` по явному списку разрешённых.",
             "fix_code": 'allow_origins=["https://sizning-domeningiz.uz"]',
         })
     else:
         passed.append({
             "uz": "CORS siyosati begona Origin ni aks ettirmayapti.",
             "en": "CORS policy does not reflect untrusted origins.",
+            "ru": "Политика CORS не отражает недоверенные источники.",
         })
 
     return findings, passed
@@ -778,16 +837,20 @@ def check_http_methods(domain: str, budget: ActiveRequestBudget) -> tuple[list[d
             },
             "title_uz": f"Xavfli HTTP metodlari ruxsat etilgan: {', '.join(risky)}",
             "title_en": f"Risky HTTP methods advertised in Allow header: {', '.join(risky)}",
+            "title_ru": f"В заголовке Allow указаны рискованные HTTP-методы: {', '.join(risky)}",
             "why_uz": "`TRACE`, `PUT` yoki `DELETE` metodlari ochiq bo'lsa, ruxsatsiz fayl o'zgartirish yoki Cross-Site Tracing xavfi yuzaga kelishi mumkin.",
             "why_en": "Exposing `TRACE`, `PUT`, or `DELETE` on public endpoints increases risk of unauthorized modification or XST.",
+            "why_ru": "Открытые `TRACE`, `PUT` или `DELETE` повышают риск несанкционированных изменений или XST.",
             "fix_uz": "Veb-serverda keraksiz HTTP metodlarini o'chiring (faqat `GET`, `HEAD`, `POST` qoldiring).",
             "fix_en": "Disable unnecessary HTTP methods in your web server configuration.",
+            "fix_ru": "Отключите ненужные HTTP-методы в конфигурации веб-сервера.",
             "fix_code": "# Nginx:\nif ($request_method !~ ^(GET|HEAD|POST)$) { return 405; }",
         })
     else:
         passed.append({
             "uz": "OPTIONS tekshiruvida xavfli HTTP metodlari (`TRACE`, `PUT`, `DELETE`) aniqlanmadi.",
             "en": "No risky HTTP methods (`TRACE`, `PUT`, `DELETE`) advertised via OPTIONS.",
+            "ru": "Рискованные HTTP-методы (`TRACE`, `PUT`, `DELETE`) через OPTIONS не объявлены.",
         })
 
     return findings, passed
@@ -815,10 +878,13 @@ def check_legacy_tls(domain: str) -> tuple[list[dict[str, Any]], list[dict[str, 
             },
             "title_uz": "Eski TLS (1.0/1.1) tekshiruvini bajarib bo'lmadi",
             "title_en": "Legacy TLS (1.0/1.1) check could not be performed",
+            "title_ru": "Проверку устаревшего TLS (1.0/1.1) выполнить не удалось",
             "why_uz": "Server muhitidagi OpenSSL siyosati TLS 1.1 ulanishni yaratishga ruxsat bermadi.",
             "why_en": "The local OpenSSL security level disables TLS 1.1 client handshakes.",
+            "why_ru": "Локальный уровень безопасности OpenSSL запрещает клиентское подключение по TLS 1.1.",
             "fix_uz": "TLS konfiguratsiyangizni SSL Labs orqali ham qo'shimcha tekshirib ko'ring.",
             "fix_en": "Verify TLS protocol support externally (e.g., SSL Labs) if required.",
+            "fix_ru": "При необходимости проверьте поддержку протоколов внешним сервисом (например, SSL Labs).",
             "fix_code": "# Nginx (faqat zamonaviy TLS):\nssl_protocols TLSv1.2 TLSv1.3;",
         })
         return findings, passed
@@ -838,10 +904,13 @@ def check_legacy_tls(domain: str) -> tuple[list[dict[str, Any]], list[dict[str, 
                     },
                     "title_uz": f"Eskirgan TLS protokoli qo'llab-quvvatlanmoqda ({negotiated})",
                     "title_en": f"Deprecated legacy TLS protocol accepted ({negotiated})",
+                    "title_ru": f"Сервер принимает устаревший протокол TLS ({negotiated})",
                     "why_uz": "TLS 1.0 va 1.1 protokollarida ma'lum kriptografik zaifliklar (BEAST, POODLE) mavjud va ular eskirgan deb topilgan.",
                     "why_en": "TLS 1.0 and 1.1 are deprecated due to cryptographic weaknesses and fail modern compliance standards.",
+                    "why_ru": "TLS 1.0 и 1.1 устарели из-за криптографических слабостей и не соответствуют современным стандартам.",
                     "fix_uz": "Veb-serverda faqat `TLSv1.2` va `TLSv1.3` protokollarini qoldiring.",
                     "fix_en": "Disable TLS 1.0/1.1 and allow only `TLSv1.2` and `TLSv1.3`.",
+                    "fix_ru": "Отключите TLS 1.0/1.1 и оставьте только `TLSv1.2` и `TLSv1.3`.",
                     "fix_code": "# Nginx:\nssl_protocols TLSv1.2 TLSv1.3;",
                 })
     except ssl.SSLError as exc:
@@ -858,16 +927,20 @@ def check_legacy_tls(domain: str) -> tuple[list[dict[str, Any]], list[dict[str, 
                 },
                 "title_uz": "Eski TLS (1.0/1.1) tekshiruvini bajarib bo'lmadi",
                 "title_en": "Legacy TLS (1.0/1.1) check could not be performed",
+                "title_ru": "Проверку устаревшего TLS (1.0/1.1) выполнить не удалось",
                 "why_uz": "Mahalliy OpenSSL kutubxonasi TLS 1.1 ulanishni qo'llamaydi.",
                 "why_en": "Local OpenSSL configuration does not permit TLS 1.1 client handshakes.",
+                "why_ru": "Локальная конфигурация OpenSSL не позволяет подключение по TLS 1.1.",
                 "fix_uz": "Serverda faqat `TLSv1.2` va `TLSv1.3` yoqilganligiga ishonch hosil qiling.",
                 "fix_en": "Ensure your server restricts TLS to `TLSv1.2` and `TLSv1.3`.",
+                "fix_ru": "Убедитесь, что сервер разрешает только `TLSv1.2` и `TLSv1.3`.",
                 "fix_code": "ssl_protocols TLSv1.2 TLSv1.3;",
             })
         else:
             passed.append({
                 "uz": "Server eskirgan TLS 1.0 / 1.1 protokollarini rad etmoqda.",
                 "en": "Server properly rejects deprecated TLS 1.0 / 1.1 protocols.",
+                "ru": "Сервер корректно отклоняет устаревшие протоколы TLS 1.0 / 1.1.",
             })
     except OSError:
         pass
