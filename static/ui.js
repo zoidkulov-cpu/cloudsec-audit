@@ -1,4 +1,4 @@
-// Theme toggle, language for static sections, score ring, scroll to results.
+// Theme toggle, matrix background for active mode, language for static sections, score ring, scroll to results, scan history.
 (function () {
   var root = document.documentElement;
   document.getElementById("themeToggle").addEventListener("click", function () {
@@ -32,4 +32,80 @@
       results.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   }).observe(results, { attributes: true, attributeFilter: ["class"] });
+  // Matrix background follows the scan mode: passive = normal page, active = digital rain.
+  var activeBtn = document.getElementById("modeActiveBtn");
+  function syncMatrix() {
+    if (activeBtn.classList.contains("active")) root.setAttribute("data-matrix", "on");
+    else root.removeAttribute("data-matrix");
+  }
+  new MutationObserver(syncMatrix).observe(activeBtn, { attributes: true, attributeFilter: ["class"] });
+  syncMatrix();
+
+  // Recent website scans, kept only in this browser (localStorage).
+  var HISTORY_KEY = "cs-history";
+  var HISTORY_MAX = 8;
+  var historyBox = document.getElementById("historyBox");
+  var historyList = document.getElementById("historyList");
+
+  function loadHistory() {
+    try {
+      var data = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+      return Array.isArray(data) ? data : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function renderHistory() {
+    var items = loadHistory();
+    historyList.textContent = "";
+    historyBox.classList.toggle("hidden", items.length === 0);
+    items.forEach(function (it) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "history-item mono";
+      var cls = it.s >= 80 ? "good" : it.s >= 55 ? "warn" : "bad";
+      var badge = document.createElement("span");
+      badge.className = "history-score " + cls;
+      badge.textContent = it.g + " · " + it.s;
+      var name = document.createElement("span");
+      name.textContent = it.t;
+      btn.appendChild(badge);
+      btn.appendChild(name);
+      btn.title = it.d || "";
+      btn.addEventListener("click", function () {
+        var input = document.getElementById("domainInput");
+        input.value = it.t;
+        var form = document.getElementById("webScanForm");
+        if (form.requestSubmit) form.requestSubmit();
+        else document.getElementById("webScanBtn").click();
+      });
+      historyList.appendChild(btn);
+    });
+  }
+
+  function saveCurrentScan() {
+    if (!document.getElementById("tabWeb").classList.contains("active")) return;
+    var target = (document.getElementById("resTarget").textContent || "").replace(/\s*\[[^\]]*\]\s*$/, "").trim();
+    var score = parseInt(num.textContent, 10);
+    var grade = (document.getElementById("scoreGrade").textContent || "").replace(/^Grade\s*/, "").trim();
+    if (!target || isNaN(score)) return;
+    var items = loadHistory().filter(function (it) {
+      return it.t !== target;
+    });
+    items.unshift({ t: target, s: score, g: grade || "-", d: new Date().toLocaleString() });
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(items.slice(0, HISTORY_MAX)));
+    renderHistory();
+  }
+
+  document.getElementById("historyClear").addEventListener("click", function () {
+    localStorage.removeItem(HISTORY_KEY);
+    renderHistory();
+  });
+
+  new MutationObserver(function () {
+    if (!results.classList.contains("hidden")) saveCurrentScan();
+  }).observe(document.getElementById("resTimestamp"), { childList: true, characterData: true, subtree: true });
+
+  renderHistory();
 })();

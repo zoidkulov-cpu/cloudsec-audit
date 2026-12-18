@@ -43,7 +43,9 @@ ALLOWED_EXTENSIONS = {
     ".xml", ".json", ".txt", ".env", ".yaml", ".yml",
     ".conf", ".ini", ".properties", ".log", ".cfg", ".plist", ".gradle",
 }
-MAX_FILE_SIZE_BYTES = 20 * 1024 * 1024  # 20 MB
+MAX_FILE_SIZE_MB = 20
+MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024  # 20 MB
+UPLOAD_READ_CHUNK_BYTES = 1024 * 1024  # read uploads 1 MB at a time
 MAX_README_DOWNLOAD_BYTES = 1 * 1024 * 1024  # 1 MB
 
 
@@ -255,9 +257,22 @@ async def api_scan_file(
             detail=f"Qo'llab-quvvatlanmaydigan fayl turi: '{ext}'. Ruxsat etilgan: {', '.join(sorted(ALLOWED_EXTENSIONS))}",
         )
 
-    raw_bytes = await file.read()
-    if len(raw_bytes) > MAX_FILE_SIZE_BYTES:
-        raise HTTPException(status_code=400, detail="Fayl hajmi 20 MB dan oshmasligi kerak.")
+    # Read in chunks and stop as soon as the limit is passed, so an oversized
+    # upload is never held in memory in full.
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await file.read(UPLOAD_READ_CHUNK_BYTES)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > MAX_FILE_SIZE_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Fayl hajmi {MAX_FILE_SIZE_MB} MB dan oshmasligi kerak.",
+            )
+        chunks.append(chunk)
+    raw_bytes = b"".join(chunks)
     if not raw_bytes:
         raise HTTPException(status_code=400, detail="Yuklangan fayl bo'sh.")
 

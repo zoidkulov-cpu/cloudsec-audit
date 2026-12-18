@@ -14,6 +14,7 @@
   <script src="/static/theme.js"></script>
 </head>
 <body>
+  <canvas id="matrixBg" class="matrix-bg" aria-hidden="true"></canvas>
   <header class="site-header">
     <div class="container nav-bar">
       <a class="brand" href="#top" aria-label="CloudSec Audit">
@@ -139,6 +140,14 @@
               <button type="button" class="chip mono" data-domain="example.com">example.com</button>
               <button type="button" class="chip mono" data-domain="github.com">github.com</button>
               <button type="button" class="chip mono" data-domain="aws.amazon.com">aws.amazon.com</button>
+            </div>
+
+            <div class="history hidden" id="historyBox">
+              <div class="history-head">
+                <span data-uz="Oxirgi tekshiruvlar:" data-en="Recent scans:">Oxirgi tekshiruvlar:</span>
+                <button type="button" class="history-clear" id="historyClear" data-uz="Tozalash" data-en="Clear">Tozalash</button>
+              </div>
+              <div class="history-list" id="historyList"></div>
             </div>
           </section>
 
@@ -312,5 +321,6 @@
 
   <script src="/static/app.js" defer></script>
   <script src="/static/ui.js" defer></script>
+  <script src="/static/matrix.js" defer></script>
 </body>
 </html>
