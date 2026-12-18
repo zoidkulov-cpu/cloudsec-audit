@@ -299,7 +299,7 @@ def test_tts_disabled_without_key(monkeypatch):
 
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     client = fastapi_testclient.TestClient(main.app)
-    assert client.get("/api/tts/status").json() == {"enabled": False}
+    assert client.get("/api/tts/status").json()["enabled"] is False
     assert client.post("/api/tts", json={"text": "Salom", "lang": "uz"}).status_code == 503
 
 
@@ -327,7 +327,7 @@ def test_tts_returns_wav_from_gemini(monkeypatch):
 
     monkeypatch.setattr(tts.requests, "post", fake_post)
     client = fastapi_testclient.TestClient(main.app)
-    assert client.get("/api/tts/status").json() == {"enabled": True}
+    assert client.get("/api/tts/status").json()["enabled"] is True
     r = client.post("/api/tts", json={"text": "Salom dunyo", "lang": "uz"})
     assert r.status_code == 200
     assert r.headers["content-type"] == "audio/wav"
@@ -335,3 +335,56 @@ def test_tts_returns_wav_from_gemini(monkeypatch):
     assert sent["headers"]["x-goog-api-key"] == "test-key"
     assert sent["body"]["input"][0]["content"][0]["text"] == "Salom dunyo"
     assert "media-src 'self' blob:" in r.headers["content-security-policy"]
+
+
+def test_tts_falls_back_to_generate_content(monkeypatch):
+    fastapi_testclient = pytest.importorskip("fastapi.testclient")
+    import base64
+    import main
+    import tts
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    tts._cache.clear()
+    pcm = b"\x01\x02" * 50
+    urls = []
+
+    class Resp:
+        def __init__(self, code, data):
+            self.status_code, self._data, self.text = code, data, ""
+
+        def json(self):
+            return self._data
+
+    def fake_post(url, json=None, headers=None, timeout=None):
+        urls.append(url)
+        if url.endswith("/interactions"):
+            return Resp(404, {"error": {"status": "NOT_FOUND", "message": "model not found"}})
+        return Resp(200, {"candidates": [{"content": {"parts": [{"inlineData": {"mimeType": "audio/L16;codec=pcm;rate=24000", "data": base64.b64encode(pcm).decode()}}]}}]})
+
+    monkeypatch.setattr(tts.requests, "post", fake_post)
+    client = fastapi_testclient.TestClient(main.app)
+    r = client.post("/api/tts", json={"text": "Salom", "lang": "uz"})
+    assert r.status_code == 200 and r.content.startswith(b"RIFF") and r.content.endswith(pcm)
+    assert "gemini-2.5-flash-preview-tts:generateContent" in urls[-1]
+
+
+def test_tts_status_reports_error_without_key_leak(monkeypatch):
+    fastapi_testclient = pytest.importorskip("fastapi.testclient")
+    import main
+    import tts
+
+    monkeypatch.setenv("GEMINI_API_KEY", "secret-key-123")
+    tts._cache.clear()
+
+    class Resp:
+        status_code = 403
+        text = ""
+
+        def json(self):
+            return {"error": {"status": "PERMISSION_DENIED", "message": "API key not valid"}}
+
+    monkeypatch.setattr(tts.requests, "post", lambda *a, **k: Resp())
+    client = fastapi_testclient.TestClient(main.app)
+    assert client.post("/api/tts", json={"text": "Salom", "lang": "uz"}).status_code == 502
+    err = client.get("/api/tts/status").json()["last_error"]
+    assert "PERMISSION_DENIED" in err and "secret-key-123" not in err

@@ -328,7 +328,7 @@ class TTSRequest(BaseModel):
 @app.get("/api/tts/status")
 def api_tts_status() -> dict:
     """Tell the page whether Gemini voice is configured (GEMINI_API_KEY set)."""
-    return {"enabled": tts.is_enabled()}
+    return {"enabled": tts.is_enabled(), "last_error": tts.last_error}
 
 
 @app.post("/api/tts")

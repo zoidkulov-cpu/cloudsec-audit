@@ -17,7 +17,9 @@ import requests
 logger = logging.getLogger("cloudsec.tts")
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
+LEGACY_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 DEFAULT_MODEL = "gemini-3.8-flash-lite-tts"
+LEGACY_MODELS = ("gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts")
 DEFAULT_VOICE = "Kore"
 MAX_TEXT_CHARS = 1200
 CACHE_SIZE = 200
@@ -28,7 +30,14 @@ _STYLE = {
     "en": "Read this in English, calmly and clearly, like a friendly security teacher.",
 }
 
+_SAY = {
+    "uz": "Say calmly and clearly in Uzbek",
+    "ru": "Say calmly and clearly in Russian",
+    "en": "Say calmly and clearly in English",
+}
+
 _cache: "OrderedDict[str, bytes]" = OrderedDict()
+last_error = ""  # short, key-free description of the most recent Gemini failure (shown in /api/tts/status)
 
 
 class TTSError(Exception):
@@ -88,50 +97,87 @@ def synthesize(text: str, lang: str) -> bytes:
     if cached is not None:
         return cached
 
-    body = {
-        "model": model,
-        "input": [
-            {
-                "type": "user_input",
-                "content": [
-                    {
-                        "type": "text",
-                        "text": text,
-                        "speech_metadata": {"style": _STYLE.get(lang, _STYLE["en"])},
-                    }
-                ],
-            }
-        ],
-        "response_format": {"type": "audio", "mime_type": "audio/wav"},
-        "generation_config": {"speech_config": [{"voice": voice}]},
-    }
-    try:
-        resp = requests.post(
-            GEMINI_URL,
-            json=body,
-            headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
-            timeout=40,
-        )
-    except requests.RequestException as exc:
-        logger.warning("Gemini TTS request failed: %s", type(exc).__name__)
-        raise TTSError("network") from exc
-
-    if resp.status_code != 200:
-        logger.warning("Gemini TTS returned HTTP %s: %s", resp.status_code, resp.text[:300])
-        raise TTSError(f"http {resp.status_code}")
-
-    try:
-        b64 = _find_audio(resp.json())
-        audio = base64.b64decode(b64) if b64 else b""
-    except (ValueError, TypeError) as exc:
-        raise TTSError("bad response") from exc
+    style = _STYLE.get(lang, _STYLE["en"])
+    errors = []
+    audio = _try_interactions(api_key, model, voice, text, style, errors)
     if not audio:
-        raise TTSError("no audio")
+        for legacy in LEGACY_MODELS:
+            audio = _try_generate_content(api_key, legacy, voice, text, lang, errors)
+            if audio:
+                break
+    global last_error
+    if not audio:
+        last_error = " | ".join(errors)[:600]
+        logger.warning("Gemini TTS failed: %s", last_error)
+        raise TTSError("failed")
+    last_error = ""
 
     if not audio.startswith(b"RIFF"):
         audio = _pcm_to_wav(audio)
     _cache_put(key, audio)
     return audio
+
+
+def _error_text(resp) -> str:
+    try:
+        err = resp.json().get("error", {})
+        return f"{err.get('status') or ''} {err.get('message') or ''}".strip()[:200]
+    except (ValueError, AttributeError):
+        return (resp.text or "")[:200]
+
+
+def _post(url: str, api_key: str, body: dict, label: str, errors: list) -> bytes:
+    try:
+        resp = requests.post(
+            url,
+            json=body,
+            headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
+            timeout=40,
+        )
+    except requests.RequestException as exc:
+        errors.append(f"{label}: network {type(exc).__name__}")
+        return b""
+    if resp.status_code != 200:
+        errors.append(f"{label}: HTTP {resp.status_code} {_error_text(resp)}")
+        return b""
+    try:
+        b64 = _find_audio(resp.json())
+        return base64.b64decode(b64) if b64 else b""
+    except (ValueError, TypeError):
+        errors.append(f"{label}: bad response")
+        return b""
+
+
+def _try_interactions(api_key, model, voice, text, style, errors) -> bytes:
+    body = {
+        "model": model,
+        "input": [
+            {
+                "type": "user_input",
+                "content": [{"type": "text", "text": text, "speech_metadata": {"style": style}}],
+            }
+        ],
+        "response_format": {"type": "audio", "mime_type": "audio/wav"},
+        "generation_config": {"speech_config": [{"voice": voice}]},
+    }
+    audio = _post(GEMINI_URL, api_key, body, model, errors)
+    if not audio and errors and "HTTP 400" in errors[-1]:
+        # Retry once with the minimal documented shape.
+        body["input"][0]["content"] = [{"type": "text", "text": text}]
+        body["response_format"] = {"type": "audio"}
+        audio = _post(GEMINI_URL, api_key, body, model + " (plain)", errors)
+    return audio
+
+
+def _try_generate_content(api_key, model, voice, text, lang, errors) -> bytes:
+    body = {
+        "contents": [{"parts": [{"text": f"{_SAY.get(lang, _SAY['en'])}: {text}"}]}],
+        "generationConfig": {
+            "responseModalities": ["AUDIO"],
+            "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}},
+        },
+    }
+    return _post(LEGACY_URL.format(model=model), api_key, body, model, errors)
 
 
 def _pcm_to_wav(pcm: bytes, rate: int = 24000) -> bytes:
