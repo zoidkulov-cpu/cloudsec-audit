@@ -20,6 +20,8 @@ logger = logging.getLogger("cloudsec.tts")
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 LEGACY_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 DEFAULT_MODEL = "gemini-3.8-flash-tts"
+# Each model has its own free daily quota, so when one is used up the next one is tried.
+EXTRA_MODELS = ("gemini-3.8-flash-lite-tts", "gemini-3.1-flash-tts-preview")
 LEGACY_MODELS = ("gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts")
 DEFAULT_VOICE = "Sulafat"  # warm voice; "Kore" (used before) sounds firm and flat
 MAX_TEXT_CHARS = 1200
@@ -102,7 +104,10 @@ def synthesize(text: str, lang: str) -> bytes:
     errors = []
     global working_path, last_path, last_ms
     started = time.monotonic()
-    attempts = [("interactions", lambda: _try_interactions(api_key, model, voice, text, style, errors))]
+    attempts = [(model, lambda: _try_interactions(api_key, model, voice, text, style, errors))]
+    for extra in EXTRA_MODELS:
+        if extra != model:
+            attempts.append((extra, lambda m=extra: _try_interactions(api_key, m, voice, text, style, errors)))
     for legacy in LEGACY_MODELS:
         attempts.append((legacy, lambda m=legacy: _try_generate_content(api_key, m, voice, text, lang, errors)))
     # Try the method that worked last time first, so a failing method doesn't cost a round trip every call.

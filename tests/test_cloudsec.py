@@ -388,3 +388,35 @@ def test_tts_status_reports_error_without_key_leak(monkeypatch):
     assert client.post("/api/tts", json={"text": "Salom", "lang": "uz"}).status_code == 502
     err = client.get("/api/tts/status").json()["last_error"]
     assert "PERMISSION_DENIED" in err and "secret-key-123" not in err
+
+
+def test_tts_uses_next_model_when_quota_is_used_up(monkeypatch):
+    fastapi_testclient = pytest.importorskip("fastapi.testclient")
+    import base64
+    import main
+    import tts
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.delenv("GEMINI_TTS_MODEL", raising=False)
+    tts._cache.clear()
+    tts.working_path = ""
+    models = []
+
+    class Resp:
+        def __init__(self, code, data):
+            self.status_code, self._data, self.text = code, data, ""
+
+        def json(self):
+            return self._data
+
+    def fake_post(url, json=None, headers=None, timeout=None):
+        models.append(json.get("model"))
+        if json.get("model") == tts.DEFAULT_MODEL:
+            return Resp(429, {"error": {"status": "RESOURCE_EXHAUSTED", "message": "quota"}})
+        return Resp(200, {"steps": [{"content": [{"type": "audio", "data": base64.b64encode(b"\x00\x01" * 10).decode()}]}]})
+
+    monkeypatch.setattr(tts.requests, "post", fake_post)
+    client = fastapi_testclient.TestClient(main.app)
+    assert client.post("/api/tts", json={"text": "Salom", "lang": "uz"}).status_code == 200
+    assert models == [tts.DEFAULT_MODEL, "gemini-3.8-flash-lite-tts"]
+    assert client.get("/api/tts/status").json()["last_path"] == "gemini-3.8-flash-lite-tts"
