@@ -273,7 +273,7 @@
     if (!el) return;
     el.title = T[lang()].hint;
     clearTimeout(hoverTimer);
-    if (!gemini || prefetched >= 30) return;
+    if (!gemini || prefetched >= 10) return;
     hoverTimer = setTimeout(function () {
       var text = el.classList.contains("explain-row") && el.querySelector(".explain-evidence")
         ? panelText({ querySelectorAll: function () { return [el]; } })
@@ -283,7 +283,7 @@
       var l = lang();
       if (!clipCache[l + "|" + splitForSpeech(say)[0]]) prefetched++;
       fetchClip(splitForSpeech(say)[0], l).catch(function () {});
-    }, 450);
+    }, 600);
   });
   document.addEventListener("mouseout", function (e) {
     var el = e.target.closest ? e.target.closest(SPEAKABLE) : null;
