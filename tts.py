@@ -27,7 +27,7 @@ CACHE_SIZE = 200
 
 _NATURAL = (
     "Speak naturally in {lang}, like a friendly person explaining something to a friend: "
-    "warm, relaxed, conversational, at a normal lively pace, with natural intonation and short pauses "
+    "warm, relaxed and conversational, at a normal unhurried speaking pace, with natural intonation and short pauses "
     "between sentences. Do not sound robotic or like a news announcer."
 )
 _LANG_NAME = {"uz": "Uzbek", "ru": "Russian", "en": "English"}

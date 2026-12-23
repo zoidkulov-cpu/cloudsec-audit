@@ -264,10 +264,30 @@
     return parts.join(". ");
   }
 
-  // Hover hint on speakable sections.
+  // Hover hint on speakable sections. With Gemini on, resting the mouse on a section for a moment
+  // starts preparing its audio, so a click right after plays (almost) at once.
+  var hoverTimer = null;
+  var prefetched = 0;
   document.addEventListener("mouseover", function (e) {
     var el = e.target.closest ? e.target.closest(SPEAKABLE) : null;
-    if (el) el.title = T[lang()].hint;
+    if (!el) return;
+    el.title = T[lang()].hint;
+    clearTimeout(hoverTimer);
+    if (!gemini || prefetched >= 30) return;
+    hoverTimer = setTimeout(function () {
+      var text = el.classList.contains("explain-row") && el.querySelector(".explain-evidence")
+        ? panelText({ querySelectorAll: function () { return [el]; } })
+        : el.textContent;
+      var say = clean(text);
+      if (!say) return;
+      var l = lang();
+      if (!clipCache[l + "|" + splitForSpeech(say)[0]]) prefetched++;
+      fetchClip(splitForSpeech(say)[0], l).catch(function () {});
+    }, 450);
+  });
+  document.addEventListener("mouseout", function (e) {
+    var el = e.target.closest ? e.target.closest(SPEAKABLE) : null;
+    if (el && !el.contains(e.relatedTarget)) clearTimeout(hoverTimer);
   });
 
   // Runs after explain.js's own handler (this script loads later), so the panel is already filled.
