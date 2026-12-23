@@ -22,7 +22,7 @@ const I18N = {
     tabWeb: "🌐 Veb-sayt / URL Tekshiruvi",
     tabFile: "📱 Mobil / Fayl Statik Tahlili",
     modeLabel: "Tekshiruv rejimi:",
-    modePassive: "🛡️ Passiv",
+    modePassive: "Passiv",
     modeActive: "🔐 Aktiv (egalik tasdiqlangan)",
     verifyTitle: "🔐 Domen egaligini tasdiqlash (Aktiv rejim)",
     verifyDesc:
@@ -85,7 +85,7 @@ const I18N = {
     tabWeb: "🌐 Website / URL Audit",
     tabFile: "📱 Mobile / File Static Analysis",
     modeLabel: "Scan Mode:",
-    modePassive: "🛡️ Passive",
+    modePassive: "Passive",
     modeActive: "🔐 Active (Ownership Verified)",
     verifyTitle: "🔐 Domain Ownership Verification (Active Mode)",
     verifyDesc:
@@ -148,7 +148,7 @@ const I18N = {
     tabWeb: "🌐 Проверка сайта / URL",
     tabFile: "📱 Статический анализ файла",
     modeLabel: "Режим проверки:",
-    modePassive: "🛡️ Пассивный",
+    modePassive: "Пассивный",
     modeActive: "🔐 Активный (владение подтверждено)",
     verifyTitle: "🔐 Подтверждение владения доменом (активный режим)",
     verifyDesc:
@@ -217,7 +217,7 @@ function updateLanguageUI() {
   document.getElementById("tabWeb").textContent = t.tabWeb;
   document.getElementById("tabFile").textContent = t.tabFile;
   document.getElementById("modeLabel").textContent = t.modeLabel;
-  document.getElementById("modePassiveBtn").textContent = t.modePassive;
+  document.getElementById("modePassiveText").textContent = t.modePassive;
   document.getElementById("modeActiveBtn").textContent = t.modeActive;
   document.getElementById("verifyTitle").textContent = t.verifyTitle;
   document.getElementById("verifyDesc").textContent = t.verifyDesc;

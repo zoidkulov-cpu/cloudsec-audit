@@ -639,3 +639,4 @@ details.readme-preview summary:hover { color: var(--accent); }
   .explain-row { break-inside: avoid; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+.mode-ico { width: 16px; height: 16px; vertical-align: -3px; }
