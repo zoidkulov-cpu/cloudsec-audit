@@ -47,6 +47,9 @@ const I18N = {
     sevInfo: "Ma'lumot",
     passedLabel: "Muvaffaqiyatli",
     copyBtn: "📋 Markdown nusxalash",
+    pdfBtn: "📄 PDF hisobot",
+    gradeTitle: "Xavfsizlik bahosi",
+    gradeVerdict: {"A": "A'lo: jiddiy muammo yo'q", "B": "Yaxshi: bir nechta kichik kamchilik", "C": "O'rtacha: tuzatish kerak", "D": "Yomon: xavfli kamchiliklar bor", "F": "Juda xavfli: zudlik bilan tuzating"},
     copied: "✅ Nusxalandi!",
     previewSummary: "📄 Generatsiya qilingan README.md ko'rinishini ochish",
     needVerify: "Aktiv rejim uchun avval yuqorida domen egaligini tasdiqlang.",
@@ -107,6 +110,9 @@ const I18N = {
     sevInfo: "Info",
     passedLabel: "Passed",
     copyBtn: "📋 Copy Markdown",
+    pdfBtn: "📄 PDF report",
+    gradeTitle: "Security grade",
+    gradeVerdict: {"A": "Excellent: no serious issues", "B": "Good: a few small issues", "C": "Fair: needs fixing", "D": "Poor: dangerous issues found", "F": "Critical: fix right away"},
     copied: "✅ Copied!",
     previewSummary: "📄 Preview generated README.md",
     needVerify: "Please verify domain ownership above before starting an Active scan.",
@@ -167,6 +173,9 @@ const I18N = {
     sevInfo: "Инфо",
     passedLabel: "Успешно",
     copyBtn: "📋 Копировать Markdown",
+    pdfBtn: "📄 PDF-отчёт",
+    gradeTitle: "Оценка безопасности",
+    gradeVerdict: {"A": "Отлично: серьёзных проблем нет", "B": "Хорошо: несколько мелких недочётов", "C": "Средне: нужно исправить", "D": "Плохо: есть опасные проблемы", "F": "Критично: исправьте срочно"},
     copied: "✅ Скопировано!",
     previewSummary: "📄 Показать сгенерированный README.md",
     needVerify: "Для активного режима сначала подтвердите владение доменом выше.",
@@ -224,6 +233,8 @@ function updateLanguageUI() {
   document.getElementById("findingsHeading").textContent = t.findingsHead;
   document.getElementById("passedHeading").textContent = t.passedHead;
   document.getElementById("copyBtn").textContent = t.copyBtn;
+  document.getElementById("pdfBtn").textContent = t.pdfBtn;
+  document.getElementById("gradeTitle").textContent = t.gradeTitle;
   document.getElementById("previewSummary").textContent = t.previewSummary;
   document.getElementById("domainInput").placeholder = t.placeholder;
   document.getElementById("quickSampleLabel").textContent = t.quickLabel;
@@ -441,6 +452,13 @@ function renderResults(result, readmeMd, opts) {
   const { score, grade, counts } = result.summary;
   document.getElementById("scoreNum").textContent = score;
   document.getElementById("scoreGrade").textContent = `Grade ${grade}`;
+
+  const badge = document.getElementById("gradeBadge");
+  badge.className = "grade-badge grade-" + String(grade).toLowerCase();
+  document.getElementById("gradeLetter").textContent = grade;
+  document.getElementById("gradeTitle").textContent = t.gradeTitle;
+  document.getElementById("gradeVerdict").textContent = t.gradeVerdict[grade] || "";
+  document.querySelectorAll("#gradeScale span").forEach((el) => el.classList.toggle("on", el.textContent === grade));
 
   const circle = document.getElementById("scoreCircle");
   circle.classList.remove("score-good", "score-warn", "score-bad");

@@ -535,6 +535,11 @@
     return L[v] ? v : "uz";
   }
 
+  // Used by pdf.js to open every panel before printing.
+  window.CloudSecExplain = {
+    fill: function (panel, f) { fillPanel(panel, f, currentLang()); },
+  };
+
   document.addEventListener("click", function (e) {
     var btn = e.target.closest ? e.target.closest(".explain-btn") : null;
     if (!btn) return;
