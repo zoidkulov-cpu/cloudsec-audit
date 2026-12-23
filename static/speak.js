@@ -13,9 +13,9 @@
   var SPEAKABLE = ".finding-card .finding-title, .finding-card .finding-body > p, .finding-card .evidence-box, .finding-card .explain-row";
   var LOCALE = { uz: "uz-UZ", en: "en-US", ru: "ru-RU" };
   var T = {
-    uz: { loading: "⏳ Ovoz tayyorlanmoqda…", speaking: "🔊 O'qilmoqda…", stop: "⏹ To'xtatish", hint: "Bosing — ovoz bilan o'qib beradi", noUz: "Brauzeringizda o'zbekcha ovoz yo'q, shuning uchun rus ovozida o'qilmoqda. Microsoft Edge'da o'zbekcha ovoz bor." },
-    en: { loading: "⏳ Preparing voice…", speaking: "🔊 Reading…", stop: "⏹ Stop", hint: "Click to hear it read aloud", noUz: "" },
-    ru: { loading: "⏳ Готовлю озвучку…", speaking: "🔊 Читаю…", stop: "⏹ Стоп", hint: "Нажмите, чтобы прослушать", noUz: "" },
+    uz: { loading: "⏳ Ovoz tayyorlanmoqda…", speaking: "🔊 O'qilmoqda…", stop: "⏹ To'xtatish", hint: "Bosing — ovoz bilan o'qib beradi", noUz: "Brauzeringizda o'zbekcha ovoz yo'q, shuning uchun rus ovozida o'qilmoqda. Microsoft Edge'da o'zbekcha ovoz bor.", fallback: "Gemini ovozi hozir javob bermadi (kunlik bepul limit tugagan bo'lishi mumkin), shuning uchun brauzer ovozi ishlatilmoqda." },
+    en: { loading: "⏳ Preparing voice…", speaking: "🔊 Reading…", stop: "⏹ Stop", hint: "Click to hear it read aloud", noUz: "", fallback: "Gemini voice did not respond (the free daily limit may be used up), so the browser voice is used." },
+    ru: { loading: "⏳ Готовлю озвучку…", speaking: "🔊 Читаю…", stop: "⏹ Стоп", hint: "Нажмите, чтобы прослушать", noUz: "", fallback: "Голос Gemini сейчас не ответил (возможно, исчерпан бесплатный дневной лимит), поэтому используется голос браузера." },
   };
 
   var current = null; // element being read
@@ -167,6 +167,8 @@
   }
 
   function splitForSpeech(text) {
+    // Short texts go as one request: fewer calls (free quota) and one natural flow of speech.
+    if (text.length <= 240) return [text];
     var parts = text.split(/([.!?…]\s+)/).reduce(function (acc, piece, idx) {
       if (idx % 2) acc[acc.length - 1] += piece; else acc.push(piece);
       return acc;
@@ -206,13 +208,13 @@
         if (my !== token) return;
         pending = null;
         clearCurrent();
-        speakBrowser(chunks.slice(i).join(" "), el);
+        speakBrowser(chunks.slice(i).join(" "), el, T[lang()].fallback);
       });
     }
     playAt(0);
   }
 
-  function speakBrowser(say, el) {
+  function speakBrowser(say, el, extraNote) {
     if (!hasBrowserVoice) { showBar(false); return; }
     var l = lang();
     var voice = voiceFor(l);
@@ -240,6 +242,7 @@
     u.onend = u.onerror = function () {
       if (current === el) { clearCurrent(); showBar(false); }
     };
+    if (extraNote) note = note ? extraNote + " " + note : extraNote;
     showBar(true, note);
     synth.speak(u);
   }
@@ -261,10 +264,30 @@
     return parts.join(". ");
   }
 
-  // Hover hint on speakable sections.
+  // Hover hint on speakable sections. With Gemini on, resting the mouse on a section for a moment
+  // starts preparing its audio, so a click right after plays (almost) at once.
+  var hoverTimer = null;
+  var prefetched = 0;
   document.addEventListener("mouseover", function (e) {
     var el = e.target.closest ? e.target.closest(SPEAKABLE) : null;
-    if (el) el.title = T[lang()].hint;
+    if (!el) return;
+    el.title = T[lang()].hint;
+    clearTimeout(hoverTimer);
+    if (!gemini || prefetched >= 10) return;
+    hoverTimer = setTimeout(function () {
+      var text = el.classList.contains("explain-row") && el.querySelector(".explain-evidence")
+        ? panelText({ querySelectorAll: function () { return [el]; } })
+        : el.textContent;
+      var say = clean(text);
+      if (!say) return;
+      var l = lang();
+      if (!clipCache[l + "|" + splitForSpeech(say)[0]]) prefetched++;
+      fetchClip(splitForSpeech(say)[0], l).catch(function () {});
+    }, 600);
+  });
+  document.addEventListener("mouseout", function (e) {
+    var el = e.target.closest ? e.target.closest(SPEAKABLE) : null;
+    if (el && !el.contains(e.relatedTarget)) clearTimeout(hoverTimer);
   });
 
   // Runs after explain.js's own handler (this script loads later), so the panel is already filled.
