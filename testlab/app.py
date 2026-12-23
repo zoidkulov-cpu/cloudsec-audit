@@ -63,32 +63,86 @@ HOME_HTML = """<!doctype html>
 <html lang="uz">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TestLab Shop — o'quv uchun zaif sayt</title>
 <link rel="stylesheet" href="/static/css/bootstrap-3.3.7.min.css">
 <script src="/static/js/jquery-1.12.4.min.js"></script>
 <style>
- body{font-family:system-ui,Segoe UI,Arial;max-width:760px;margin:40px auto;padding:0 16px;color:#1f2937}
- .warn{background:#fef3c7;border:1px solid #f59e0b;padding:12px 14px;border-radius:10px}
- form{display:grid;gap:8px;max-width:320px;margin-top:16px}
- input,button{padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1}
- button{background:#4f46e5;color:#fff;border:0}
- code{background:#f1f5f9;padding:1px 5px;border-radius:5px}
+ *{box-sizing:border-box}
+ body{font-family:system-ui,Segoe UI,Arial;margin:0;color:#1f2937;background:#f6f7fb}
+ .wrap{max-width:980px;margin:0 auto;padding:0 18px}
+ .warn{background:#fef3c7;border-bottom:1px solid #f59e0b;padding:10px 0;font-size:14px}
+ header{background:#fff;border-bottom:1px solid #e5e7eb}
+ header .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+ .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px}
+ .mark{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:#fff;
+       background:linear-gradient(135deg,#6366f1,#ec4899)}
+ nav a{color:#475569;text-decoration:none;margin-left:18px;font-size:14px}
+ .hero{display:grid;grid-template-columns:1.3fr 1fr;gap:28px;align-items:center;padding:40px 0}
+ .hero h1{font-size:34px;margin:0 0 10px;line-height:1.15}
+ .hero p{color:#64748b;margin:0}
+ .card{background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:22px;box-shadow:0 8px 24px rgba(15,23,42,.06)}
+ .card h2{font-size:18px;margin:0 0 12px}
+ form{display:grid;gap:10px}
+ input,button{padding:11px 12px;border-radius:10px;border:1px solid #cbd5e1;font-size:15px}
+ button{background:#4f46e5;color:#fff;border:0;font-weight:700;cursor:pointer}
+ button:hover{background:#4338ca}
+ .hint{font-size:12px;color:#94a3b8;margin-top:8px}
+ .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;padding-bottom:30px}
+ .item{background:#fff;border:1px solid #e5e7eb;border-radius:14px;overflow:hidden}
+ .pic{height:110px;display:grid;place-items:center;font-size:44px}
+ .item div.b{padding:12px 14px}
+ .price{font-weight:800;color:#4f46e5}
+ footer{border-top:1px solid #e5e7eb;background:#fff;padding:16px 0;color:#64748b;font-size:14px}
+ footer a{color:#4f46e5}
+ .logo-img{position:absolute;width:1px;height:1px;opacity:0}
+ @media(max-width:720px){.hero{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
-<p class="warn"><b>Diqqat:</b> bu sayt <b>ataylab zaif</b> qilingan o'quv sayti. Bu yerdagi barcha parollar,
-kalitlar va foydalanuvchilar <b>soxta</b>. CloudSec Audit faol rejimini sinash uchun yaratilgan.</p>
-<h1>🛒 TestLab Shop</h1>
-<img src="http://example.com/logo.png" alt="logo" width="1" height="1">
-<p>Hisobingizga kiring:</p>
-<form action="/login" method="GET">
-  <input name="username" placeholder="Login (masalan: admin)">
-  <input name="password" type="password" placeholder="Parol">
-  <button type="submit">Kirish</button>
-</form>
-<p style="margin-top:24px;color:#64748b;font-size:14px">Fayllar: <a href="/uploads/">/uploads/</a> · <a href="/images/">/images/</a></p>
+<div class="warn"><div class="wrap"><b>Diqqat:</b> bu sayt <b>ataylab zaif</b> qilingan o'quv sayti. Bu yerdagi barcha
+parollar, kalitlar va foydalanuvchilar <b>soxta</b>. CloudSec Audit faol rejimini sinash uchun yaratilgan.</div></div>
+<header><div class="wrap">
+  <div class="brand"><span class="mark">🛒</span> TestLab Shop
+    <img class="logo-img" src="http://example.com/logo.png" alt="" width="1" height="1"></div>
+  <nav><a href="#katalog">Katalog</a><a href="#kirish">Kirish</a><a href="/uploads/">Fayllar</a></nav>
+</div></header>
+<main class="wrap">
+  <section class="hero">
+    <div>
+      <h1>Arzon gadjetlar, tez yetkazib berish</h1>
+      <p>Bu do'kon haqiqiy emas: u faqat xavfsizlik skanerini sinash uchun yasalgan maket.</p>
+    </div>
+    <div class="card" id="kirish">
+      <h2>Hisobingizga kiring</h2>
+      <form action="/login" method="GET">
+        <input name="username" placeholder="Login (masalan: admin)">
+        <input name="password" type="password" placeholder="Parol">
+        <button type="submit">Kirish</button>
+      </form>
+      <div class="hint">Soxta forma: hech qanday login ishlamaydi.</div>
+    </div>
+  </section>
+  <section id="katalog" class="grid">
+    <div class="item"><div class="pic" style="background:#eef2ff">🎧</div><div class="b">Simsiz quloqchin<br><span class="price">249 000 so'm</span></div></div>
+    <div class="item"><div class="pic" style="background:#fdf2f8">⌚</div><div class="b">Aqlli soat<br><span class="price">399 000 so'm</span></div></div>
+    <div class="item"><div class="pic" style="background:#ecfeff">🔋</div><div class="b">Power bank 20 000 mAh<br><span class="price">179 000 so'm</span></div></div>
+    <div class="item"><div class="pic" style="background:#f0fdf4">⌨️</div><div class="b">Mexanik klaviatura<br><span class="price">459 000 so'm</span></div></div>
+  </section>
+</main>
+<footer><div class="wrap">Fayllar: <a href="/uploads/">/uploads/</a> · <a href="/images/">/images/</a> · © TestLab (o'quv maqsadida)</div></footer>
 </body>
 </html>
+"""
+
+
+LOGIN_HTML = """<!doctype html><html lang="uz"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Kirish — TestLab Shop</title>
+<style>body{font-family:system-ui,Segoe UI,Arial;margin:0;min-height:100vh;display:grid;place-items:center;background:#f6f7fb;color:#1f2937}
+.card{background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:26px 28px;max-width:360px;text-align:center;box-shadow:0 8px 24px rgba(15,23,42,.06)}
+a{display:inline-block;margin-top:14px;background:#4f46e5;color:#fff;text-decoration:none;padding:9px 16px;border-radius:10px;font-weight:700}</style></head>
+<body><div class="card"><div style="font-size:40px">🔒</div><h2>Login yoki parol noto'g'ri</h2>
+<p style="color:#64748b">Bu soxta forma: hech qanday login va parol bilan kirib bo'lmaydi.</p><a href="/">← Orqaga</a></div></body></html>
 """
 
 
@@ -108,7 +162,7 @@ def options_root() -> Response:
 
 @app.api_route("/login", methods=["GET", "POST"], response_class=HTMLResponse)
 def login(request: Request) -> HTMLResponse:
-    resp = HTMLResponse("<!doctype html><title>Login</title><p>Login yoki parol noto'g'ri (bu soxta forma).</p><a href='/'>Orqaga</a>")
+    resp = HTMLResponse(LOGIN_HTML)
     resp.headers.append("Set-Cookie", "auth_token=fake-eyJ1c2VyIjoiZ3Vlc3QifQ; Path=/")
     return resp
 
