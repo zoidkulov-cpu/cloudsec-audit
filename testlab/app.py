@@ -169,6 +169,15 @@ def login(request: Request) -> HTMLResponse:
 
 @app.get("/.well-known/cloudsec-verify.txt", response_class=PlainTextResponse)
 def verify_token() -> Response:
+    # Ask again on every check: CloudSec Audit's token changes if it restarts without a fixed SECRET_KEY.
+    host = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "").strip()
+    if host and not os.environ.get("CLOUDSEC_VERIFY_TOKEN"):
+        try:
+            r = requests.post(f"{AUDIT_URL}/api/verify/start", json={"target": host}, timeout=15)
+            if r.status_code == 200 and r.json().get("token"):
+                _token["value"] = r.json()["token"]
+        except (requests.RequestException, ValueError):
+            pass
     if not _token["value"]:
         return HTMLResponse(NOT_FOUND_HTML, status_code=404)
     return PlainTextResponse(_token["value"])

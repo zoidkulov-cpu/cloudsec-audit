@@ -151,7 +151,7 @@ def _static_version() -> str:
 
 
 STATIC_VERSION = _static_version()
-_ASSET_RE = re.compile(r'((?:href|src)="/static/[^"?]+\.(?:css|js))"')
+_ASSET_RE = re.compile(r'((?:href|src)="/static/[^"?]+\.(?:css|js|svg))"')
 
 
 def _with_asset_versions(html: str) -> str:
