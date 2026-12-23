@@ -206,6 +206,14 @@
               <div class="score-grade" id="scoreGrade">Grade -</div>
             </div>
           </div>
+          <div class="grade-badge" id="gradeBadge">
+            <div class="grade-letter" id="gradeLetter">-</div>
+            <div class="grade-info">
+              <div class="grade-title" id="gradeTitle">Xavfsizlik bahosi</div>
+              <div class="grade-verdict" id="gradeVerdict"></div>
+              <div class="gb-scale" id="gradeScale" aria-hidden="true"><span>A</span><span>B</span><span>C</span><span>D</span><span>F</span></div>
+            </div>
+          </div>
           <div class="summary-meta">
             <h2 id="resTarget" class="mono">example.com</h2>
             <div class="res-timestamp" id="resTimestamp"></div>
@@ -213,9 +221,12 @@
           </div>
           <div class="summary-actions">
             <button type="button" class="btn-primary" id="downloadBtn">⬇️ Download README.md</button>
+            <button type="button" class="btn-secondary" id="pdfBtn">📄 PDF hisobot</button>
             <button type="button" class="btn-secondary" id="copyBtn">📋 Markdown nusxalash</button>
           </div>
         </div>
+
+        <p class="pdf-hint hidden" id="pdfHint"></p>
 
         <div id="techDetailsContainer"></div>
 
@@ -323,7 +334,9 @@
 
   <script src="/static/langmenu.js" defer></script>
   <script src="/static/app.js" defer></script>
+  <script src="/static/fixsteps.js" defer></script>
   <script src="/static/explain.js" defer></script>
+  <script src="/static/pdf.js" defer></script>
   <script src="/static/speak.js" defer></script>
   <script src="/static/ui.js" defer></script>
   <script src="/static/matrix.js" defer></script>

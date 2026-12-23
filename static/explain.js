@@ -494,6 +494,35 @@
       whereEl.appendChild(evBox);
     }
     section(panel, t.plain, plainFor(id, lang));
+
+    var FS = window.CloudSecFixSteps;
+    if (FS) {
+      var key = FS.keyFor(id, groupOf(id));
+      var fl = FS.labels[lang] || FS.labels.en;
+      var risk = FS.risk[key] || FS.risk[groupOf(id)] || FS.risk.other;
+      var riskEl = section(panel, fl.risk, risk[lang] || risk.en);
+      if (riskEl) riskEl.parentNode.classList.add("explain-risk");
+      var st = FS.steps[key] || FS.steps[groupOf(id)] || FS.steps.other;
+      var list = st[lang] || st.en;
+      if (list && list.length) {
+        var box = document.createElement("div");
+        box.className = "explain-row explain-steps";
+        var h = document.createElement("div");
+        h.className = "explain-label";
+        h.textContent = fl.steps;
+        var ol = document.createElement("ol");
+        ol.className = "explain-text";
+        list.forEach(function (step) {
+          var li = document.createElement("li");
+          richText(li, step);
+          ol.appendChild(li);
+        });
+        box.appendChild(h);
+        box.appendChild(ol);
+        panel.appendChild(box);
+      }
+    }
+
     section(panel, t.fixWhere, g.fixWhere[lang] || g.fixWhere.en);
 
     var code = String(f.owasp || "").slice(0, 3);
@@ -505,6 +534,11 @@
     var v = sel ? sel.value : "uz";
     return L[v] ? v : "uz";
   }
+
+  // Used by pdf.js to open every panel before printing.
+  window.CloudSecExplain = {
+    fill: function (panel, f) { fillPanel(panel, f, currentLang()); },
+  };
 
   document.addEventListener("click", function (e) {
     var btn = e.target.closest ? e.target.closest(".explain-btn") : null;

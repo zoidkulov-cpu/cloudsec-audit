@@ -247,6 +247,16 @@
     synth.speak(u);
   }
 
+  // A row's text; numbered steps (li) are read as separate sentences.
+  function rowText(row) {
+    var items = row.querySelectorAll("li");
+    if (!items.length) return row.textContent.replace(/\n/g, ". ");
+    var label = row.querySelector(".explain-label");
+    var out = label ? [label.textContent] : [];
+    items.forEach(function (li, i) { out.push((i + 1) + ". " + li.textContent.replace(/[.\s]+$/, "")); });
+    return out.join(". ");
+  }
+
   function panelText(panel) {
     var parts = [];
     panel.querySelectorAll(".explain-row").forEach(function (row) {
@@ -258,7 +268,7 @@
         if (ev) ev.remove();
         parts.push((label ? label.textContent : "") + ". " + clone.textContent);
       } else {
-        parts.push(row.textContent.replace(/\n/g, ". "));
+        parts.push(rowText(row));
       }
     });
     return parts.join(". ");
@@ -290,7 +300,7 @@
     var el = e.target.closest(SPEAKABLE);
     if (!el) return;
     if (el === current && isSpeaking()) { stop(); return; }
-    var text = el.textContent;
+    var text = el.classList.contains("explain-row") ? rowText(el) : el.textContent;
     if (el.classList.contains("explain-row") && el.querySelector(".explain-evidence")) {
       text = panelText({ querySelectorAll: function () { return [el]; } });
     }
