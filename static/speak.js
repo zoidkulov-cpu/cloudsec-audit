@@ -13,9 +13,9 @@
   var SPEAKABLE = ".finding-card .finding-title, .finding-card .finding-body > p, .finding-card .evidence-box, .finding-card .explain-row";
   var LOCALE = { uz: "uz-UZ", en: "en-US", ru: "ru-RU" };
   var T = {
-    uz: { loading: "⏳ Ovoz tayyorlanmoqda…", speaking: "🔊 O'qilmoqda…", stop: "⏹ To'xtatish", hint: "Bosing — ovoz bilan o'qib beradi", noUz: "Brauzeringizda o'zbekcha ovoz yo'q, shuning uchun rus ovozida o'qilmoqda. Microsoft Edge'da o'zbekcha ovoz bor." },
-    en: { loading: "⏳ Preparing voice…", speaking: "🔊 Reading…", stop: "⏹ Stop", hint: "Click to hear it read aloud", noUz: "" },
-    ru: { loading: "⏳ Готовлю озвучку…", speaking: "🔊 Читаю…", stop: "⏹ Стоп", hint: "Нажмите, чтобы прослушать", noUz: "" },
+    uz: { loading: "⏳ Ovoz tayyorlanmoqda…", speaking: "🔊 O'qilmoqda…", stop: "⏹ To'xtatish", hint: "Bosing — ovoz bilan o'qib beradi", noUz: "Brauzeringizda o'zbekcha ovoz yo'q, shuning uchun rus ovozida o'qilmoqda. Microsoft Edge'da o'zbekcha ovoz bor.", fallback: "Gemini ovozi hozir javob bermadi (kunlik bepul limit tugagan bo'lishi mumkin), shuning uchun brauzer ovozi ishlatilmoqda." },
+    en: { loading: "⏳ Preparing voice…", speaking: "🔊 Reading…", stop: "⏹ Stop", hint: "Click to hear it read aloud", noUz: "", fallback: "Gemini voice did not respond (the free daily limit may be used up), so the browser voice is used." },
+    ru: { loading: "⏳ Готовлю озвучку…", speaking: "🔊 Читаю…", stop: "⏹ Стоп", hint: "Нажмите, чтобы прослушать", noUz: "", fallback: "Голос Gemini сейчас не ответил (возможно, исчерпан бесплатный дневной лимит), поэтому используется голос браузера." },
   };
 
   var current = null; // element being read
@@ -167,6 +167,8 @@
   }
 
   function splitForSpeech(text) {
+    // Short texts go as one request: fewer calls (free quota) and one natural flow of speech.
+    if (text.length <= 240) return [text];
     var parts = text.split(/([.!?…]\s+)/).reduce(function (acc, piece, idx) {
       if (idx % 2) acc[acc.length - 1] += piece; else acc.push(piece);
       return acc;
@@ -206,13 +208,13 @@
         if (my !== token) return;
         pending = null;
         clearCurrent();
-        speakBrowser(chunks.slice(i).join(" "), el);
+        speakBrowser(chunks.slice(i).join(" "), el, T[lang()].fallback);
       });
     }
     playAt(0);
   }
 
-  function speakBrowser(say, el) {
+  function speakBrowser(say, el, extraNote) {
     if (!hasBrowserVoice) { showBar(false); return; }
     var l = lang();
     var voice = voiceFor(l);
@@ -240,6 +242,7 @@
     u.onend = u.onerror = function () {
       if (current === el) { clearCurrent(); showBar(false); }
     };
+    if (extraNote) note = note ? extraNote + " " + note : extraNote;
     showBar(true, note);
     synth.speak(u);
   }

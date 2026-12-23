@@ -19,23 +19,20 @@ logger = logging.getLogger("cloudsec.tts")
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 LEGACY_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-DEFAULT_MODEL = "gemini-3.8-flash-lite-tts"
+DEFAULT_MODEL = "gemini-3.8-flash-tts"
 LEGACY_MODELS = ("gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts")
-DEFAULT_VOICE = "Kore"
+DEFAULT_VOICE = "Sulafat"  # warm voice; "Kore" (used before) sounds firm and flat
 MAX_TEXT_CHARS = 1200
 CACHE_SIZE = 200
 
-_STYLE = {
-    "uz": "Read this in Uzbek, calmly and clearly, like a friendly security teacher.",
-    "ru": "Read this in Russian, calmly and clearly, like a friendly security teacher.",
-    "en": "Read this in English, calmly and clearly, like a friendly security teacher.",
-}
-
-_SAY = {
-    "uz": "Say calmly and clearly in Uzbek",
-    "ru": "Say calmly and clearly in Russian",
-    "en": "Say calmly and clearly in English",
-}
+_NATURAL = (
+    "Speak naturally in {lang}, like a friendly person explaining something to a friend: "
+    "warm, relaxed, conversational, at a normal lively pace, with natural intonation and short pauses "
+    "between sentences. Do not sound robotic or like a news announcer."
+)
+_LANG_NAME = {"uz": "Uzbek", "ru": "Russian", "en": "English"}
+_STYLE = {k: _NATURAL.format(lang=v) for k, v in _LANG_NAME.items()}
+_SAY = {k: f"Say naturally and warmly in {v}, like a friendly person talking" for k, v in _LANG_NAME.items()}
 
 _cache: "OrderedDict[str, bytes]" = OrderedDict()
 working_path = ""  # method that last produced audio
