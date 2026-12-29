@@ -606,6 +606,7 @@ function renderResults(result, readmeMd, opts) {
     note.textContent = t.readmeLangNote;
     note.classList.toggle("hidden", !(opts && opts.langChanged));
   }
+  if (window.CloudSecCompare) window.CloudSecCompare.render(result, lang);
   const resultsEl = document.getElementById("resultsSection");
   resultsEl.classList.remove("hidden");
   if (!opts || opts.scroll !== false) resultsEl.scrollIntoView({ behavior: "smooth", block: "start" });
