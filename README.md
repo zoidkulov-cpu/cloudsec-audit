@@ -4,6 +4,16 @@
 
 ---
 
+## 🎬 Video: sayt qanday ishlaydi
+
+Avval ataylab zaif qilingan test sayti (TestLab), keyin haqiqiy saytlar (faqat passiv rejimda) tekshiriladi. Har bir video taxminan 2 daqiqa.
+
+| 🇺🇿 O'zbekcha | 🇷🇺 Русский | 🇬🇧 English |
+| :---: | :---: | :---: |
+| [![O'zbekcha video](docs/video/cloudsec-audit-uz.jpg)](docs/video/cloudsec-audit-uz.mp4) | [![Видео на русском](docs/video/cloudsec-audit-ru.jpg)](docs/video/cloudsec-audit-ru.mp4) | [![English video](docs/video/cloudsec-audit-en.jpg)](docs/video/cloudsec-audit-en.mp4) |
+
+---
+
 ## ✨ Asosiy funksiyalar
 
 ### 1. 🌐 Veb-sayt Passiv Diagnostikasi (barcha domenlar uchun)
