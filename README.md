@@ -6,7 +6,7 @@
 
 ## 🎬 Video: sayt qanday ishlaydi
 
-Avval ataylab zaif qilingan test sayti (TestLab), keyin haqiqiy saytlar (faqat passiv rejimda) tekshiriladi. Har bir video taxminan 2 daqiqa.
+Avval ataylab zaif qilingan test sayti (TestLab), keyin haqiqiy saytlar (faqat passiv rejimda) tekshiriladi. Aktiv rejim uchun tokenni qayerdan olish, qayerga qo'yish va sayt uni qanday tekshirishi ham ko'rsatilgan. Har bir video taxminan 3,5 daqiqa.
 
 | 🇺🇿 O'zbekcha | 🇷🇺 Русский | 🇬🇧 English |
 | :---: | :---: | :---: |
